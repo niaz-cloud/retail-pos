@@ -1,0 +1,14 @@
+{
+  "name": "retail-pos-platform",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:init": "npm --prefix backend run db:init",
+    "qa:manual": "node scripts/manual-test-engine.mjs",
+    "qa:manual:write": "node scripts/manual-test-engine.mjs --write"
+  }
+}

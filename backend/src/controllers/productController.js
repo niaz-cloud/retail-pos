@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { apiResponse } from "../utils/apiResponse.js";
+import {
+  createProduct,
+  deleteProduct,
+  findProductByBarcode,
+  getProductById,
+  listProducts,
+  updateProduct,
+} from "../services/productService.js";
+
+const productSchema = z.object({
+  categoryId: z.string().min(1),
+  brandId: z.string().optional().nullable(),
+  name: z.string().min(2),
+  sku: z.string().min(2),
+  barcode: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  imageUrl: z.string().url().optional().nullable(),
+  purchasePrice: z.coerce.number().nonnegative(),
+  sellingPrice: z.coerce.number().nonnegative(),
+  taxRate: z.coerce.number().nonnegative().optional().nullable(),
+  reorderLevel: z.coerce.number().int().nonnegative().default(0),
+  isActive: z.boolean().optional(),
+});
+
+export const getProducts = asyncHandler(async (req, res) => {
+  const products = await listProducts(req.query);
+
+  res.json(
+    apiResponse({
+      data: products.rows,
+      meta: products.pagination,
+    }),
+  );
+});
+
+export const postProduct = asyncHandler(async (req, res) => {
+  const payload = productSchema.parse(req.body);
+  const product = await createProduct(payload);
+
+  res.status(201).json(
+    apiResponse({
+      message: "Product created successfully",
+      data: product,
+    }),
+  );
+});
+
+export const getProduct = asyncHandler(async (req, res) => {
+  const product = await getProductById(req.params.id);
+
+  res.json(apiResponse({ data: product }));
+});
+
+export const patchProduct = asyncHandler(async (req, res) => {
+  const product = await updateProduct(req.params.id, productSchema.partial().parse(req.body));
+
+  res.json(apiResponse({ message: "Product updated successfully", data: product }));
+});
+
+export const removeProduct = asyncHandler(async (req, res) => {
+  const result = await deleteProduct(req.params.id);
+
+  res.json(apiResponse({ message: "Product deleted successfully", data: result }));
+});
+
+export const getProductByBarcode = asyncHandler(async (req, res) => {
+  const product = await findProductByBarcode(req.params.barcode);
+  res.json(apiResponse({ data: product }));
+});

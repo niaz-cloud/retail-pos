@@ -1,0 +1,44 @@
+import { Router } from "express";
+import accountRoutes from "./accountRoutes.js";
+import authRoutes from "./authRoutes.js";
+import brandRoutes from "./brandRoutes.js";
+import categoryRoutes from "./categoryRoutes.js";
+import customerRoutes from "./customerRoutes.js";
+import dashboardRoutes from "./dashboardRoutes.js";
+import expenseRoutes from "./expenseRoutes.js";
+import incomeRoutes from "./incomeRoutes.js";
+import inventoryRoutes from "./inventoryRoutes.js";
+import outletRoutes from "./outletRoutes.js";
+import paymentRoutes from "./paymentRoutes.js";
+import permissionRoutes from "./permissionRoutes.js";
+import productRoutes from "./productRoutes.js";
+import purchaseRoutes from "./purchaseRoutes.js";
+import reportRoutes from "./reportRoutes.js";
+import roleRoutes from "./roleRoutes.js";
+import salesRoutes from "./salesRoutes.js";
+import supplierRoutes from "./supplierRoutes.js";
+import userRoutes from "./userRoutes.js";
+
+const router = Router();
+
+router.use("/auth", authRoutes);
+router.use("/dashboard", dashboardRoutes);
+router.use("/users", userRoutes);
+router.use("/roles", roleRoutes);
+router.use("/permissions", permissionRoutes);
+router.use("/categories", categoryRoutes);
+router.use("/brands", brandRoutes);
+router.use("/products", productRoutes);
+router.use("/customers", customerRoutes);
+router.use("/suppliers", supplierRoutes);
+router.use("/purchases", purchaseRoutes);
+router.use("/sales", salesRoutes);
+router.use("/payments", paymentRoutes);
+router.use("/expenses", expenseRoutes);
+router.use("/incomes", incomeRoutes);
+router.use("/inventory", inventoryRoutes);
+router.use("/outlets", outletRoutes);
+router.use("/accounts", accountRoutes);
+router.use("/reports", reportRoutes);
+
+export default router;

@@ -1,0 +1,112 @@
+# Folder Structure
+
+## Backend
+
+```text
+backend/
+  prisma/
+    schema.prisma
+    seed.js
+  src/
+    config/
+      env.js
+    controllers/
+      authController.js
+      dashboardController.js
+      productController.js
+      reportController.js
+      salesController.js
+    middleware/
+      authMiddleware.js
+      errorHandler.js
+    prisma/
+      client.js
+    routes/
+      accountRoutes.js
+      authRoutes.js
+      brandRoutes.js
+      categoryRoutes.js
+      customerRoutes.js
+      dashboardRoutes.js
+      expenseRoutes.js
+      index.js
+      inventoryRoutes.js
+      outletRoutes.js
+      paymentRoutes.js
+      productRoutes.js
+      purchaseRoutes.js
+      reportRoutes.js
+      roleRoutes.js
+      salesRoutes.js
+      supplierRoutes.js
+      userRoutes.js
+    services/
+      authService.js
+      dashboardService.js
+      posService.js
+      productService.js
+      reportService.js
+      tokenService.js
+    utils/
+      ApiError.js
+      apiResponse.js
+      asyncHandler.js
+    app.js
+    index.js
+```
+
+## Frontend
+
+```text
+frontend/
+  src/
+    components/
+      charts/
+        SalesOverviewChart.jsx
+      common/
+        LoadingSpinner.jsx
+        PageHeader.jsx
+        ProtectedRoute.jsx
+        StatCard.jsx
+        ThemeToggle.jsx
+    context/
+      AuthContext.jsx
+    hooks/
+      useAuth.js
+    layouts/
+      DashboardLayout.jsx
+    pages/
+      accounts/
+        AccountsPage.jsx
+      auth/
+        ForgotPasswordPage.jsx
+        LoginPage.jsx
+      customers/
+        CustomersPage.jsx
+      dashboard/
+        DashboardPage.jsx
+      inventory/
+        InventoryPage.jsx
+      outlets/
+        OutletsPage.jsx
+      pos/
+        PosPage.jsx
+      products/
+        ProductsPage.jsx
+      purchases/
+        PurchasesPage.jsx
+      reports/
+        ReportsPage.jsx
+      suppliers/
+        SuppliersPage.jsx
+      NotFoundPage.jsx
+    routes/
+      AppRoutes.jsx
+    services/
+      api.js
+    utils/
+      permissions.js
+    App.jsx
+    main.jsx
+    styles.css
+```

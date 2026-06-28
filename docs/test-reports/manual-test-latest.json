@@ -1,0 +1,156 @@
+{
+  "generatedAt": "2026-06-28T16:00:16.345Z",
+  "mode": "smoke",
+  "apiBase": "http://localhost:5000/api/v1",
+  "passed": 21,
+  "failed": 0,
+  "results": [
+    {
+      "name": "API health",
+      "ok": true,
+      "detail": "Retail POS API is healthy",
+      "durationMs": 63,
+      "severity": "info"
+    },
+    {
+      "name": "Auth login",
+      "ok": true,
+      "detail": "Login successful as superadmin@retailpos.local",
+      "durationMs": 143,
+      "severity": "critical"
+    },
+    {
+      "name": "Auth profile",
+      "ok": true,
+      "detail": "Super Admin (Super Admin)",
+      "durationMs": 19,
+      "severity": "critical"
+    },
+    {
+      "name": "Dashboard snapshot",
+      "ok": true,
+      "detail": "sales=118, purchases=5",
+      "durationMs": 53,
+      "severity": "info"
+    },
+    {
+      "name": "Outlets list",
+      "ok": true,
+      "detail": "count=4",
+      "durationMs": 37,
+      "severity": "info"
+    },
+    {
+      "name": "Accounts list",
+      "ok": true,
+      "detail": "count=5",
+      "durationMs": 29,
+      "severity": "info"
+    },
+    {
+      "name": "Products list",
+      "ok": true,
+      "detail": "count=7",
+      "durationMs": 27,
+      "severity": "info"
+    },
+    {
+      "name": "Inventory stock",
+      "ok": true,
+      "detail": "rows=7",
+      "durationMs": 25,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/sales/daily",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 29,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/sales/monthly",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 25,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/profit",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 27,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/expenses",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 19,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/customer-dues",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 17,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/supplier-dues",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 16,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/product-profit",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 19,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/category-profit",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 21,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/stock",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 21,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/profit-loss",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 27,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/balance-sheet",
+      "ok": true,
+      "detail": "status=200; type=application/json; charset=utf-8",
+      "durationMs": 17,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/export/pdf",
+      "ok": true,
+      "detail": "status=200; type=text/html; charset=utf-8",
+      "durationMs": 53,
+      "severity": "info"
+    },
+    {
+      "name": "Report /reports/export/excel",
+      "ok": true,
+      "detail": "status=200; type=text/csv; charset=utf-8",
+      "durationMs": 19,
+      "severity": "info"
+    }
+  ]
+}

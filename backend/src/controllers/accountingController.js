@@ -49,41 +49,41 @@ const incomeSchema = z.object({
 });
 
 export const getAccounts = asyncHandler(async (req, res) => {
-  const result = await listAccounts(req.query);
+  const result = await listAccounts(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
 export const postAccount = asyncHandler(async (req, res) => {
-  const row = await createAccount(accountSchema.parse(req.body));
+  const row = await createAccount(accountSchema.parse(req.body), req.user);
   res.status(201).json(apiResponse({ message: "Account created successfully", data: row }));
 });
 
 export const getLedger = asyncHandler(async (req, res) => {
-  const result = await getGeneralLedger(req.query);
+  const result = await getGeneralLedger(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
 export const postTransfer = asyncHandler(async (req, res) => {
-  const row = await transferFunds(transferSchema.parse(req.body), req.user.id);
+  const row = await transferFunds(transferSchema.parse(req.body), req.user);
   res.status(201).json(apiResponse({ message: "Fund transfer recorded", data: row }));
 });
 
 export const getExpenses = asyncHandler(async (req, res) => {
-  const result = await listExpenses(req.query);
+  const result = await listExpenses(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
 export const postExpense = asyncHandler(async (req, res) => {
-  const row = await createExpense(expenseSchema.parse(req.body), req.user.id);
+  const row = await createExpense(expenseSchema.parse(req.body), req.user);
   res.status(201).json(apiResponse({ message: "Expense recorded successfully", data: row }));
 });
 
 export const getIncomes = asyncHandler(async (req, res) => {
-  const result = await listIncomes(req.query);
+  const result = await listIncomes(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
 export const postIncome = asyncHandler(async (req, res) => {
-  const row = await createIncome(incomeSchema.parse(req.body), req.user.id);
+  const row = await createIncome(incomeSchema.parse(req.body), req.user);
   res.status(201).json(apiResponse({ message: "Income recorded successfully", data: row }));
 });

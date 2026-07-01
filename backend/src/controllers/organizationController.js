@@ -48,7 +48,7 @@ const statusSchema = z.object({
 });
 
 export const getOutlets = asyncHandler(async (req, res) => {
-  const result = await listOutlets(req.query);
+  const result = await listOutlets(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
@@ -58,12 +58,12 @@ export const postOutlet = asyncHandler(async (req, res) => {
 });
 
 export const getOutlet = asyncHandler(async (req, res) => {
-  const outlet = await getOutletById(req.params.id);
+  const outlet = await getOutletById(req.params.id, req.user);
   res.json(apiResponse({ data: outlet }));
 });
 
 export const patchOutlet = asyncHandler(async (req, res) => {
-  const outlet = await updateOutlet(req.params.id, outletSchema.partial().parse(req.body));
+  const outlet = await updateOutlet(req.params.id, outletSchema.partial().parse(req.body), req.user);
   res.json(apiResponse({ message: "Outlet updated successfully", data: outlet }));
 });
 

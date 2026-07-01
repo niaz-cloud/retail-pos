@@ -7,7 +7,13 @@
     "dev:backend": "npm --prefix backend run dev",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
+    "docker:prod:build": "docker compose -f docker-compose.prod.yml build",
+    "docker:prod:up": "docker compose -f docker-compose.prod.yml up -d",
+    "docker:prod:down": "docker compose -f docker-compose.prod.yml down",
     "db:init": "npm --prefix backend run db:init",
+    "verify:frontend": "npm --prefix frontend run build",
+    "verify:api": "node scripts/manual-test-engine.mjs --no-save",
+    "verify": "npm run verify:frontend && npm run verify:api",
     "qa:manual": "node scripts/manual-test-engine.mjs",
     "qa:manual:write": "node scripts/manual-test-engine.mjs --write"
   }

@@ -1,15 +1,41 @@
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
+import { enforceOutletAccess, resolveScopedOutletId, scopeQueryToOutlet } from "../utils/accessScope.js";
 
 const toMoney = (value) => Number(Number(value ?? 0).toFixed(2));
 
 const createInvoiceNo = () => `INV-${Date.now()}`;
 
-export const listSales = async (query) =>
-  prisma.sale.findMany({
+const getAccessibleAccount = async (tx, accountId, user) => {
+  const account = await tx.account.findUnique({
+    where: { id: accountId },
+  });
+
+  if (!account) {
+    throw new ApiError(404, "Account not found");
+  }
+
+  enforceOutletAccess(user, account.outletId, {
+    allowGlobal: true,
+    message: "You do not have access to the selected account",
+  });
+
+  return account;
+};
+
+const ensureAccountMatchesOutlet = (account, outletId, label) => {
+  if (account.outletId && account.outletId !== outletId) {
+    throw new ApiError(400, `${label} account must belong to the same outlet`);
+  }
+};
+
+export const listSales = async (query, user) => {
+  const scopedQuery = scopeQueryToOutlet(query, user);
+
+  return prisma.sale.findMany({
     where: {
-      ...(query.outletId ? { outletId: query.outletId } : {}),
-      ...(query.customerId ? { customerId: query.customerId } : {}),
+      ...(scopedQuery.outletId ? { outletId: scopedQuery.outletId } : {}),
+      ...(scopedQuery.customerId ? { customerId: scopedQuery.customerId } : {}),
     },
     include: {
       outlet: true,
@@ -21,10 +47,11 @@ export const listSales = async (query) =>
       payments: true,
     },
     orderBy: { saleDate: "desc" },
-    take: Number(query.limit ?? 20),
+    take: Number(scopedQuery.limit ?? 20),
   });
+};
 
-export const getSaleById = async (id, db = prisma) => {
+export const getSaleById = async (id, user, db = prisma) => {
   const sale = await db.sale.findUnique({
     where: { id },
     include: {
@@ -42,10 +69,12 @@ export const getSaleById = async (id, db = prisma) => {
     throw new ApiError(404, "Sale not found");
   }
 
+  enforceOutletAccess(user, sale.outletId);
+
   return sale;
 };
 
-export const recordSalePayment = async ({ saleId, accountId, amount, paymentMethod, note }, userId) =>
+export const recordSalePayment = async ({ saleId, accountId, amount, paymentMethod, note }, user) =>
   prisma.$transaction(async (tx) => {
     const sale = await tx.sale.findUnique({
       where: { id: saleId },
@@ -54,6 +83,11 @@ export const recordSalePayment = async ({ saleId, accountId, amount, paymentMeth
     if (!sale) {
       throw new ApiError(404, "Sale not found");
     }
+
+    enforceOutletAccess(user, sale.outletId);
+
+    const account = await getAccessibleAccount(tx, accountId, user);
+    ensureAccountMatchesOutlet(account, sale.outletId, "Collection");
 
     if (Number(sale.dueAmount) <= 0) {
       throw new ApiError(400, "This sale has no due amount");
@@ -105,7 +139,7 @@ export const recordSalePayment = async ({ saleId, accountId, amount, paymentMeth
       await tx.journalEntry.create({
         data: {
           accountId: receivableAccount.id,
-          userId,
+          userId: user.id,
           referenceType: "SALE",
           referenceId: saleId,
           description: `Due collection for ${sale.invoiceNo}`,
@@ -133,13 +167,15 @@ export const recordSalePayment = async ({ saleId, accountId, amount, paymentMeth
       });
     }
 
-    return getSaleById(saleId, tx);
+    return getSaleById(saleId, user, tx);
   });
 
-export const createSaleTransaction = async (payload, userId) => {
+export const createSaleTransaction = async (payload, user) => {
   if (!payload?.items?.length) {
     throw new ApiError(400, "At least one cart item is required");
   }
+
+  const outletId = resolveScopedOutletId(user, payload.outletId);
 
   const groupedItems = payload.items.reduce((accumulator, item) => {
     const existing = accumulator.get(item.productId) ?? {
@@ -152,6 +188,11 @@ export const createSaleTransaction = async (payload, userId) => {
   }, new Map());
 
   return prisma.$transaction(async (tx) => {
+    if (payload.accountId) {
+      const account = await getAccessibleAccount(tx, payload.accountId, user);
+      ensureAccountMatchesOutlet(account, outletId, "Payment");
+    }
+
     const products = await tx.product.findMany({
       where: {
         id: {
@@ -166,7 +207,7 @@ export const createSaleTransaction = async (payload, userId) => {
 
     const stockRows = await tx.productStock.findMany({
       where: {
-        outletId: payload.outletId,
+        outletId,
         productId: {
           in: Array.from(groupedItems.keys()),
         },
@@ -222,9 +263,9 @@ export const createSaleTransaction = async (payload, userId) => {
 
     const sale = await tx.sale.create({
       data: {
-        outletId: payload.outletId,
+        outletId,
         customerId: payload.customerId ?? null,
-        createdById: userId,
+        createdById: user.id,
         invoiceNo,
         status,
         subTotal,
@@ -254,7 +295,7 @@ export const createSaleTransaction = async (payload, userId) => {
       await tx.productStock.update({
         where: {
           outletId_productId: {
-            outletId: payload.outletId,
+            outletId,
             productId: item.productId,
           },
         },
@@ -267,9 +308,9 @@ export const createSaleTransaction = async (payload, userId) => {
 
       await tx.stockMovement.create({
         data: {
-          outletId: payload.outletId,
+          outletId,
           productId: item.productId,
-          userId,
+          userId: user.id,
           saleId: sale.id,
           movementType: "SALE",
           quantity: item.quantity,
@@ -321,7 +362,7 @@ export const createSaleTransaction = async (payload, userId) => {
       await tx.journalEntry.create({
         data: {
           accountId: salesAccount.id,
-          userId,
+          userId: user.id,
           referenceType: "SALE",
           referenceId: sale.id,
           description: `Sales revenue for ${invoiceNo}`,
@@ -334,7 +375,7 @@ export const createSaleTransaction = async (payload, userId) => {
       await tx.journalEntry.create({
         data: {
           accountId: receivableAccount.id,
-          userId,
+          userId: user.id,
           referenceType: "SALE",
           referenceId: sale.id,
           description: `Accounts receivable for ${invoiceNo}`,
@@ -368,6 +409,6 @@ export const createSaleTransaction = async (payload, userId) => {
       }
     }
 
-    return getSaleById(sale.id, tx);
+    return getSaleById(sale.id, user, tx);
   });
 };

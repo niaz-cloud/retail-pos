@@ -1,18 +1,63 @@
 import bcrypt from "bcryptjs";
+import { AccountType } from "@prisma/client";
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
+import { enforceOutletAccess, scopeQueryToOutlet } from "../utils/accessScope.js";
 import { normalizeNullable, parsePagination } from "../utils/pagination.js";
 
-export const listOutlets = async (query) => {
-  const { page, limit, skip } = parsePagination(query);
-  const where = query.search
+const buildOutletAccountCodePrefix = (code) => {
+  const normalized = String(code ?? "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+
+  return normalized || "OUTLET";
+};
+
+const buildDefaultOutletAccounts = (outlet) => {
+  const prefix = buildOutletAccountCodePrefix(outlet.code);
+
+  return [
+    {
+      outletId: outlet.id,
+      name: `${outlet.name} Cash Account`,
+      code: `${prefix}-CASH`,
+      type: AccountType.CASH,
+      isSystem: true,
+    },
+    {
+      outletId: outlet.id,
+      name: `${outlet.name} Bank Account`,
+      code: `${prefix}-BANK`,
+      type: AccountType.BANK,
+      isSystem: true,
+    },
+    {
+      outletId: outlet.id,
+      name: `${outlet.name} Mobile Banking`,
+      code: `${prefix}-MOB`,
+      type: AccountType.MOBILE_BANKING,
+      isSystem: true,
+    },
+  ];
+};
+
+export const listOutlets = async (query, user) => {
+  const scopedQuery = scopeQueryToOutlet(query, user);
+  const { page, limit, skip } = parsePagination(scopedQuery);
+  const where = scopedQuery.search
     ? {
         OR: [
-          { name: { contains: query.search, mode: "insensitive" } },
-          { code: { contains: query.search, mode: "insensitive" } },
+          { name: { contains: scopedQuery.search, mode: "insensitive" } },
+          { code: { contains: scopedQuery.search, mode: "insensitive" } },
         ],
       }
-    : {};
+    : {
+        ...(scopedQuery.outletId ? { id: scopedQuery.outletId } : {}),
+      };
+
+  if (scopedQuery.outletId) {
+    where.id = scopedQuery.outletId;
+  }
 
   const [rows, total] = await Promise.all([
     prisma.outlet.findMany({
@@ -32,7 +77,7 @@ export const listOutlets = async (query) => {
   return { rows, pagination: { page, limit, total } };
 };
 
-export const getOutletById = async (id) => {
+export const getOutletById = async (id, user) => {
   const outlet = await prisma.outlet.findUnique({
     where: { id },
     include: {
@@ -46,23 +91,33 @@ export const getOutletById = async (id) => {
     throw new ApiError(404, "Outlet not found");
   }
 
+  enforceOutletAccess(user, outlet.id);
+
   return outlet;
 };
 
 export const createOutlet = async (payload) =>
-  prisma.outlet.create({
-    data: {
-      name: payload.name,
-      code: payload.code,
-      address: normalizeNullable(payload.address),
-      phone: normalizeNullable(payload.phone),
-      email: normalizeNullable(payload.email),
-      managerName: normalizeNullable(payload.managerName),
-    },
+  prisma.$transaction(async (tx) => {
+    const outlet = await tx.outlet.create({
+      data: {
+        name: payload.name,
+        code: payload.code,
+        address: normalizeNullable(payload.address),
+        phone: normalizeNullable(payload.phone),
+        email: normalizeNullable(payload.email),
+        managerName: normalizeNullable(payload.managerName),
+      },
+    });
+
+    await tx.account.createMany({
+      data: buildDefaultOutletAccounts(outlet),
+    });
+
+    return outlet;
   });
 
-export const updateOutlet = async (id, payload) => {
-  await getOutletById(id);
+export const updateOutlet = async (id, payload, user) => {
+  await getOutletById(id, user);
 
   return prisma.outlet.update({
     where: { id },

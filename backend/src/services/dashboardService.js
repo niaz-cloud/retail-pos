@@ -1,10 +1,20 @@
 import { prisma } from "../prisma/client.js";
+import { isSuperAdmin } from "../utils/accessScope.js";
 
 const toAmount = (value) => Number(value ?? 0);
 
-export const getDashboardSnapshot = async () => {
+const getScopedWhere = (user) =>
+  !isSuperAdmin(user) && user?.outletId
+    ? {
+        outletId: user.outletId,
+      }
+    : {};
+
+export const getDashboardSnapshot = async (user) => {
+  const outletWhere = getScopedWhere(user);
   const [sales, purchases, expenses, recentSales, productStocks] = await Promise.all([
     prisma.sale.findMany({
+      where: outletWhere,
       select: {
         grandTotal: true,
         saleDate: true,
@@ -12,16 +22,19 @@ export const getDashboardSnapshot = async () => {
       orderBy: { saleDate: "desc" },
     }),
     prisma.purchase.findMany({
+      where: outletWhere,
       select: {
         grandTotal: true,
       },
     }),
     prisma.expense.findMany({
+      where: outletWhere,
       select: {
         amount: true,
       },
     }),
     prisma.sale.findMany({
+      where: outletWhere,
       take: 8,
       orderBy: { saleDate: "desc" },
       include: {
@@ -30,6 +43,7 @@ export const getDashboardSnapshot = async () => {
       },
     }),
     prisma.productStock.findMany({
+      where: outletWhere,
       include: {
         product: true,
       },

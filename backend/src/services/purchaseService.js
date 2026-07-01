@@ -1,16 +1,41 @@
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
 import { parsePagination } from "../utils/pagination.js";
+import { enforceOutletAccess, resolveScopedOutletId, scopeQueryToOutlet } from "../utils/accessScope.js";
 
 const toMoney = (value) => Number(Number(value ?? 0).toFixed(2));
 const createReferenceNo = () => `PUR-${Date.now()}`;
 
-export const listPurchases = async (query) => {
-  const { page, limit, skip } = parsePagination(query);
+const getAccessibleAccount = async (tx, accountId, user) => {
+  const account = await tx.account.findUnique({
+    where: { id: accountId },
+  });
+
+  if (!account) {
+    throw new ApiError(404, "Account not found");
+  }
+
+  enforceOutletAccess(user, account.outletId, {
+    allowGlobal: true,
+    message: "You do not have access to the selected account",
+  });
+
+  return account;
+};
+
+const ensureAccountMatchesOutlet = (account, outletId, label) => {
+  if (account.outletId && account.outletId !== outletId) {
+    throw new ApiError(400, `${label} account must belong to the same outlet`);
+  }
+};
+
+export const listPurchases = async (query, user) => {
+  const scopedQuery = scopeQueryToOutlet(query, user);
+  const { page, limit, skip } = parsePagination(scopedQuery);
   const where = {
-    ...(query.outletId ? { outletId: query.outletId } : {}),
-    ...(query.supplierId ? { supplierId: query.supplierId } : {}),
-    ...(query.status ? { status: query.status } : {}),
+    ...(scopedQuery.outletId ? { outletId: scopedQuery.outletId } : {}),
+    ...(scopedQuery.supplierId ? { supplierId: scopedQuery.supplierId } : {}),
+    ...(scopedQuery.status ? { status: scopedQuery.status } : {}),
   };
 
   const [rows, total] = await Promise.all([
@@ -35,7 +60,7 @@ export const listPurchases = async (query) => {
   return { rows, pagination: { page, limit, total } };
 };
 
-export const getPurchaseById = async (id, db = prisma) => {
+export const getPurchaseById = async (id, user, db = prisma) => {
   const purchase = await db.purchase.findUnique({
     where: { id },
     include: {
@@ -53,11 +78,20 @@ export const getPurchaseById = async (id, db = prisma) => {
     throw new ApiError(404, "Purchase not found");
   }
 
+  enforceOutletAccess(user, purchase.outletId);
+
   return purchase;
 };
 
-export const createPurchaseOrder = async (payload, userId) =>
+export const createPurchaseOrder = async (payload, user) =>
   prisma.$transaction(async (tx) => {
+    const outletId = resolveScopedOutletId(user, payload.outletId);
+
+    if (payload.accountId) {
+      const account = await getAccessibleAccount(tx, payload.accountId, user);
+      ensureAccountMatchesOutlet(account, outletId, "Payment");
+    }
+
     const products = await tx.product.findMany({
       where: {
         id: {
@@ -89,9 +123,9 @@ export const createPurchaseOrder = async (payload, userId) =>
 
     const purchase = await tx.purchase.create({
       data: {
-        outletId: payload.outletId,
+        outletId,
         supplierId: payload.supplierId,
-        createdById: userId,
+        createdById: user.id,
         referenceNo: createReferenceNo(),
         status: "ORDERED",
         subTotal,
@@ -151,10 +185,10 @@ export const createPurchaseOrder = async (payload, userId) =>
       },
     });
 
-    return getPurchaseById(purchase.id, tx);
+    return getPurchaseById(purchase.id, user, tx);
   });
 
-export const receivePurchaseGoods = async (purchaseId, userId) =>
+export const receivePurchaseGoods = async (purchaseId, user) =>
   prisma.$transaction(async (tx) => {
     const purchase = await tx.purchase.findUnique({
       where: { id: purchaseId },
@@ -164,6 +198,8 @@ export const receivePurchaseGoods = async (purchaseId, userId) =>
     if (!purchase) {
       throw new ApiError(404, "Purchase not found");
     }
+
+    enforceOutletAccess(user, purchase.outletId);
 
     if (purchase.status === "RECEIVED") {
       throw new ApiError(400, "This purchase has already been received");
@@ -200,7 +236,7 @@ export const receivePurchaseGoods = async (purchaseId, userId) =>
         data: {
           outletId: purchase.outletId,
           productId: item.productId,
-          userId,
+          userId: user.id,
           purchaseId: purchase.id,
           movementType: "PURCHASE",
           quantity: item.quantity,
@@ -214,10 +250,10 @@ export const receivePurchaseGoods = async (purchaseId, userId) =>
       data: { status: "RECEIVED" },
     });
 
-    return getPurchaseById(purchase.id, tx);
+    return getPurchaseById(purchase.id, user, tx);
   });
 
-export const returnPurchaseItems = async (purchaseId, payload, userId) =>
+export const returnPurchaseItems = async (purchaseId, payload, user) =>
   prisma.$transaction(async (tx) => {
     const purchase = await tx.purchase.findUnique({
       where: { id: purchaseId },
@@ -227,6 +263,8 @@ export const returnPurchaseItems = async (purchaseId, payload, userId) =>
     if (!purchase) {
       throw new ApiError(404, "Purchase not found");
     }
+
+    enforceOutletAccess(user, purchase.outletId);
 
     for (const requestedItem of payload.items) {
       const purchaseItem = purchase.items.find((item) => item.productId === requestedItem.productId);
@@ -266,7 +304,7 @@ export const returnPurchaseItems = async (purchaseId, payload, userId) =>
         data: {
           outletId: purchase.outletId,
           productId: requestedItem.productId,
-          userId,
+          userId: user.id,
           purchaseId: purchase.id,
           movementType: "PURCHASE_RETURN",
           quantity: requestedItem.quantity,
@@ -280,5 +318,5 @@ export const returnPurchaseItems = async (purchaseId, payload, userId) =>
       data: { status: "RETURNED" },
     });
 
-    return getPurchaseById(purchase.id, tx);
+    return getPurchaseById(purchase.id, user, tx);
   });

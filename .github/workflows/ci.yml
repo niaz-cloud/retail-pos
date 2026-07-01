@@ -1,0 +1,82 @@
+name: Retail POS CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: retail_pos
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d retail_pos"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PORT: 5000
+      NODE_ENV: test
+      APP_ORIGIN: http://localhost:5174
+      JWT_SECRET: ci-super-secret-key-with-32-characters-minimum
+      JWT_EXPIRES_IN: 1d
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/retail_pos
+      POS_API_BASE: http://localhost:5000/api/v1
+      POS_TEST_EMAIL: superadmin@retailpos.local
+      POS_TEST_PASSWORD: Admin@123
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            apps/retail-pos/backend/package-lock.json
+            apps/retail-pos/frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: apps/retail-pos/backend
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: apps/retail-pos/frontend
+        run: npm ci
+
+      - name: Prepare database
+        working-directory: apps/retail-pos/backend
+        run: |
+          npm run prisma:generate
+          npm run prisma:push
+          npm run prisma:seed
+
+      - name: Start backend API
+        working-directory: apps/retail-pos/backend
+        run: npm run start > backend.log 2>&1 &
+
+      - name: Wait for API readiness
+        working-directory: apps/retail-pos
+        run: node scripts/wait-for-service.mjs http://localhost:5000/health/ready 60000 2000
+
+      - name: Run API smoke verification
+        working-directory: apps/retail-pos
+        run: node scripts/manual-test-engine.mjs --no-save
+
+      - name: Build frontend
+        working-directory: apps/retail-pos/frontend
+        env:
+          VITE_API_URL: /api/v1
+        run: npm run build

@@ -25,26 +25,26 @@ const wastageSchema = z.object({
 });
 
 export const getInventoryStock = asyncHandler(async (req, res) => {
-  const result = await listInventoryStock(req.query);
+  const result = await listInventoryStock(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
 export const getInventoryHistory = asyncHandler(async (req, res) => {
-  const result = await listInventoryHistory(req.query);
+  const result = await listInventoryHistory(req.query, req.user);
   res.json(apiResponse({ data: result.rows, meta: result.pagination }));
 });
 
 export const postInventoryAdjustment = asyncHandler(async (req, res) => {
-  const row = await createStockAdjustment(adjustmentSchema.parse(req.body), req.user.id);
+  const row = await createStockAdjustment(adjustmentSchema.parse(req.body), req.user);
   res.status(201).json(apiResponse({ message: "Stock adjustment recorded", data: row }));
 });
 
 export const postWastage = asyncHandler(async (req, res) => {
-  const row = await createWastage(wastageSchema.parse(req.body), req.user.id);
+  const row = await createWastage(wastageSchema.parse(req.body), req.user);
   res.status(201).json(apiResponse({ message: "Wastage recorded", data: row }));
 });
 
 export const getLowStockAlerts = asyncHandler(async (req, res) => {
-  const rows = await listLowStockAlerts(req.query);
+  const rows = await listLowStockAlerts(req.query, req.user);
   res.json(apiResponse({ data: rows }));
 });

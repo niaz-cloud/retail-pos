@@ -26,7 +26,7 @@ const productSchema = z.object({
 });
 
 export const getProducts = asyncHandler(async (req, res) => {
-  const products = await listProducts(req.query);
+  const products = await listProducts(req.query, req.user);
 
   res.json(
     apiResponse({
@@ -49,7 +49,7 @@ export const postProduct = asyncHandler(async (req, res) => {
 });
 
 export const getProduct = asyncHandler(async (req, res) => {
-  const product = await getProductById(req.params.id);
+  const product = await getProductById(req.params.id, req.user);
 
   res.json(apiResponse({ data: product }));
 });
@@ -67,6 +67,6 @@ export const removeProduct = asyncHandler(async (req, res) => {
 });
 
 export const getProductByBarcode = asyncHandler(async (req, res) => {
-  const product = await findProductByBarcode(req.params.barcode);
+  const product = await findProductByBarcode(req.params.barcode, req.user);
   res.json(apiResponse({ data: product }));
 });

@@ -1,8 +1,18 @@
 import bcrypt from "bcryptjs";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, AccountType } from "@prisma/client";
+import pg from "pg";
+import dotenv from "dotenv";
 import { permissionCatalog, rolePermissionMap } from "../src/config/permissions.js";
 
-const prisma = new PrismaClient();
+dotenv.config();
+
+const { Pool } = pg;
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   await prisma.permission.createMany({
@@ -275,10 +285,12 @@ async function main() {
 main()
   .then(async () => {
     await prisma.$disconnect();
+    await pool.end();
     console.log("Retail POS seed completed.");
   })
   .catch(async (error) => {
     console.error(error);
     await prisma.$disconnect();
+    await pool.end();
     process.exit(1);
   });

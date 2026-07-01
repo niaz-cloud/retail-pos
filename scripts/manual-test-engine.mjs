@@ -350,6 +350,24 @@ if (shouldRunWriteFlows) {
     };
   }, "critical");
 
+  await runStep("Load outlet accounts", async () => {
+    const { data, durationMs } = await apiRequest(
+      `/accounts?limit=50&outletId=${requireValue(state.outletId, "Outlet ID")}`,
+      {
+        token: requireValue(state.token, "JWT token"),
+      },
+    );
+
+    const rows = data?.data ?? [];
+    state.cashAccountId = rows.find((row) => row.type === "CASH")?.id ?? state.cashAccountId;
+    state.bankAccountId = rows.find((row) => row.type === "BANK")?.id ?? state.bankAccountId;
+
+    return {
+      detail: `cash=${state.cashAccountId ? "yes" : "no"}, bank=${state.bankAccountId ? "yes" : "no"}`,
+      durationMs,
+    };
+  }, "critical");
+
   await runStep("Create product", async () => {
     const { data, durationMs } = await apiRequest("/products", {
       method: "POST",

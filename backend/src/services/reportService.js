@@ -1,6 +1,9 @@
 import { prisma } from "../prisma/client.js";
+import { isSuperAdmin, scopeQueryToOutlet } from "../utils/accessScope.js";
 
 const toAmount = (value) => Number(value ?? 0);
+
+const getScopedQuery = (query, user) => scopeQueryToOutlet(query, user);
 
 const buildSaleWhere = (query) => {
   const where = {};
@@ -24,6 +27,19 @@ const buildExpenseWhere = (query) => {
     where.expenseDate = {};
     if (query.dateFrom) where.expenseDate.gte = new Date(query.dateFrom);
     if (query.dateTo) where.expenseDate.lte = new Date(`${query.dateTo}T23:59:59.999Z`);
+  }
+
+  return where;
+};
+
+const buildIncomeWhere = (query) => {
+  const where = {};
+
+  if (query.outletId) where.outletId = query.outletId;
+  if (query.dateFrom || query.dateTo) {
+    where.incomeDate = {};
+    if (query.dateFrom) where.incomeDate.gte = new Date(query.dateFrom);
+    if (query.dateTo) where.incomeDate.lte = new Date(`${query.dateTo}T23:59:59.999Z`);
   }
 
   return where;
@@ -62,8 +78,8 @@ const summarizeSales = (sales) => ({
   }, 0),
 });
 
-export const getSalesReport = async ({ query }) => {
-  const sales = await getSalesBase(query);
+export const getSalesReport = async ({ query, user }) => {
+  const sales = await getSalesBase(getScopedQuery(query, user));
 
   return {
     rows: sales.map((sale) => ({
@@ -81,8 +97,8 @@ export const getSalesReport = async ({ query }) => {
   };
 };
 
-export const getMonthlySalesReport = async ({ query }) => {
-  const sales = await getSalesBase(query);
+export const getMonthlySalesReport = async ({ query, user }) => {
+  const sales = await getSalesBase(getScopedQuery(query, user));
   const monthMap = new Map();
 
   for (const sale of sales) {
@@ -106,10 +122,11 @@ export const getMonthlySalesReport = async ({ query }) => {
   };
 };
 
-export const getProfitReport = async ({ query }) => {
-  const sales = await getSalesBase(query);
+export const getProfitReport = async ({ query, user }) => {
+  const scopedQuery = getScopedQuery(query, user);
+  const sales = await getSalesBase(scopedQuery);
   const expenses = await prisma.expense.findMany({
-    where: buildExpenseWhere(query),
+    where: buildExpenseWhere(scopedQuery),
   });
 
   const salesSummary = summarizeSales(sales);
@@ -139,9 +156,9 @@ export const getProfitReport = async ({ query }) => {
   };
 };
 
-export const getExpenseReport = async ({ query }) => {
+export const getExpenseReport = async ({ query, user }) => {
   const expenses = await prisma.expense.findMany({
-    where: buildExpenseWhere(query),
+    where: buildExpenseWhere(getScopedQuery(query, user)),
     include: {
       outlet: true,
       account: true,
@@ -165,8 +182,19 @@ export const getExpenseReport = async ({ query }) => {
   };
 };
 
-export const getCustomerDueReport = async () => {
+export const getCustomerDueReport = async ({ user }) => {
+  const where = !isSuperAdmin(user) && user?.outletId
+    ? {
+        sales: {
+          some: {
+            outletId: user.outletId,
+          },
+        },
+      }
+    : {};
+
   const customers = await prisma.customer.findMany({
+    where,
     include: {
       ledgers: {
         orderBy: { createdAt: "desc" },
@@ -192,8 +220,19 @@ export const getCustomerDueReport = async () => {
   };
 };
 
-export const getSupplierDueReport = async () => {
+export const getSupplierDueReport = async ({ user }) => {
+  const where = !isSuperAdmin(user) && user?.outletId
+    ? {
+        purchases: {
+          some: {
+            outletId: user.outletId,
+          },
+        },
+      }
+    : {};
+
   const suppliers = await prisma.supplier.findMany({
+    where,
     include: {
       ledgers: {
         orderBy: { createdAt: "desc" },
@@ -219,8 +258,8 @@ export const getSupplierDueReport = async () => {
   };
 };
 
-export const getProductProfitReport = async ({ query }) => {
-  const sales = await getSalesBase(query);
+export const getProductProfitReport = async ({ query, user }) => {
+  const sales = await getSalesBase(getScopedQuery(query, user));
   const productMap = new Map();
 
   for (const sale of sales) {
@@ -260,8 +299,8 @@ export const getProductProfitReport = async ({ query }) => {
   };
 };
 
-export const getCategoryProfitReport = async ({ query }) => {
-  const sales = await getSalesBase(query);
+export const getCategoryProfitReport = async ({ query, user }) => {
+  const sales = await getSalesBase(getScopedQuery(query, user));
   const categoryMap = new Map();
 
   for (const sale of sales) {
@@ -296,9 +335,10 @@ export const getCategoryProfitReport = async ({ query }) => {
   };
 };
 
-export const getStockReport = async ({ query }) => {
+export const getStockReport = async ({ query, user }) => {
+  const scopedQuery = getScopedQuery(query, user);
   const rows = await prisma.productStock.findMany({
-    where: query.outletId ? { outletId: query.outletId } : {},
+    where: scopedQuery.outletId ? { outletId: scopedQuery.outletId } : {},
     include: {
       outlet: true,
       product: {
@@ -330,10 +370,11 @@ export const getStockReport = async ({ query }) => {
   };
 };
 
-export const getProfitLossStatement = async ({ query }) => {
-  const profitReport = await getProfitReport({ query });
+export const getProfitLossStatement = async ({ query, user }) => {
+  const scopedQuery = getScopedQuery(query, user);
+  const profitReport = await getProfitReport({ query: scopedQuery, user });
   const incomeRows = await prisma.income.findMany({
-    where: query.outletId ? { outletId: query.outletId } : {},
+    where: buildIncomeWhere(scopedQuery),
   });
 
   const otherIncome = incomeRows.reduce((sum, row) => sum + toAmount(row.amount), 0);
@@ -354,9 +395,14 @@ export const getProfitLossStatement = async ({ query }) => {
   };
 };
 
-export const getBalanceSheet = async ({ query }) => {
+export const getBalanceSheet = async ({ query, user }) => {
+  const scopedQuery = getScopedQuery(query, user);
   const accounts = await prisma.account.findMany({
-    where: query.outletId ? { outletId: query.outletId } : {},
+    where: scopedQuery.outletId
+      ? { outletId: scopedQuery.outletId }
+      : !isSuperAdmin(user) && user?.outletId
+        ? { OR: [{ outletId: user.outletId }, { outletId: null }] }
+        : {},
     orderBy: { type: "asc" },
   });
 
@@ -378,10 +424,10 @@ export const getBalanceSheet = async ({ query }) => {
   };
 };
 
-export const getExportPayload = async ({ type, query }) => {
+export const getExportPayload = async ({ type, query, user }) => {
   const sourceMap = {
-    pdf: await getSalesReport({ query }),
-    excel: await getStockReport({ query }),
+    pdf: await getSalesReport({ query, user }),
+    excel: await getStockReport({ query, user }),
   };
 
   return {

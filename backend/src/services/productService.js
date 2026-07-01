@@ -1,8 +1,16 @@
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
+import { isSuperAdmin } from "../utils/accessScope.js";
 import { normalizeNullable, parsePagination } from "../utils/pagination.js";
 
-export const listProducts = async (query) => {
+const getProductStockInclude = (user) => ({
+  include: {
+    outlet: true,
+  },
+  ...(!isSuperAdmin(user) && user?.outletId ? { where: { outletId: user.outletId } } : {}),
+});
+
+export const listProducts = async (query, user) => {
   const { page, limit, skip } = parsePagination(query);
   const where = {
     ...(query.search
@@ -27,11 +35,7 @@ export const listProducts = async (query) => {
       include: {
         category: true,
         brand: true,
-        productStocks: {
-          include: {
-            outlet: true,
-          },
-        },
+        productStocks: getProductStockInclude(user),
       },
       orderBy: {
         createdAt: "desc",
@@ -65,17 +69,13 @@ export const createProduct = async (payload) =>
     },
   });
 
-export const getProductById = async (id) => {
+export const getProductById = async (id, user) => {
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
       category: true,
       brand: true,
-      productStocks: {
-        include: {
-          outlet: true,
-        },
-      },
+      productStocks: getProductStockInclude(user),
     },
   });
 
@@ -87,7 +87,13 @@ export const getProductById = async (id) => {
 };
 
 export const updateProduct = async (id, payload) => {
-  await getProductById(id);
+  const product = await prisma.product.findUnique({
+    where: { id },
+  });
+
+  if (!product) {
+    throw new ApiError(404, "Product not found");
+  }
 
   return prisma.product.update({
     where: { id },
@@ -113,7 +119,13 @@ export const updateProduct = async (id, payload) => {
 };
 
 export const deleteProduct = async (id) => {
-  await getProductById(id);
+  const product = await prisma.product.findUnique({
+    where: { id },
+  });
+
+  if (!product) {
+    throw new ApiError(404, "Product not found");
+  }
 
   await prisma.product.delete({
     where: { id },
@@ -122,17 +134,13 @@ export const deleteProduct = async (id) => {
   return { id };
 };
 
-export const findProductByBarcode = async (barcode) => {
+export const findProductByBarcode = async (barcode, user) => {
   const product = await prisma.product.findUnique({
     where: { barcode },
     include: {
       category: true,
       brand: true,
-      productStocks: {
-        include: {
-          outlet: true,
-        },
-      },
+      productStocks: getProductStockInclude(user),
     },
   });
 

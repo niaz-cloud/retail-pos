@@ -17,6 +17,7 @@ import {
 export const getDailySalesReport = asyncHandler(async (req, res) => {
   const report = await getSalesReport({
     query: req.query,
+    user: req.user,
   });
 
   res.json(
@@ -28,7 +29,7 @@ export const getDailySalesReport = asyncHandler(async (req, res) => {
 
 const buildReportHandler = (service) =>
   asyncHandler(async (req, res) => {
-    const report = await service({ query: req.query });
+    const report = await service({ query: req.query, user: req.user });
     res.json(apiResponse({ data: report }));
   });
 
@@ -45,7 +46,7 @@ export const getProfitLoss = buildReportHandler(getProfitLossStatement);
 export const getBalanceSheetReport = buildReportHandler(getBalanceSheet);
 
 export const getPdfExport = asyncHandler(async (req, res) => {
-  const report = await getSalesReport({ query: req.query });
+  const report = await getSalesReport({ query: req.query, user: req.user });
   const rows = report.rows
     .map(
       (row) => `
@@ -99,7 +100,7 @@ export const getPdfExport = asyncHandler(async (req, res) => {
 });
 
 export const getExcelExport = asyncHandler(async (req, res) => {
-  const report = await getStockReport({ query: req.query });
+  const report = await getStockReport({ query: req.query, user: req.user });
   const headers = ["Outlet", "Product", "SKU", "Category", "Brand", "Quantity", "Reorder Level", "Low Stock"];
   const rows = report.rows.map((row) =>
     [

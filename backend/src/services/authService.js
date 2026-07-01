@@ -1,7 +1,11 @@
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import { prisma } from "../prisma/client.js";
+import { env } from "../config/env.js";
 import { ApiError } from "../utils/ApiError.js";
 import { signAccessToken } from "./tokenService.js";
+
+const buildResetSecret = (passwordHash) => `${env.jwtSecret}:${passwordHash}`;
 
 export const loginUser = async ({ email, password }) => {
   const user = await prisma.user.findUnique({
@@ -53,10 +57,72 @@ export const loginUser = async ({ email, password }) => {
   };
 };
 
-export const requestPasswordReset = async ({ email }) => ({
-  email,
-  message: "Password reset flow should generate a token and deliver it via email or SMS.",
-});
+export const requestPasswordReset = async ({ email }) => {
+  const user = await prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (!user) {
+    return {
+      message: "If the account exists, password reset instructions will be sent.",
+    };
+  }
+
+  const resetToken = jwt.sign(
+    {
+      sub: user.id,
+      purpose: "password-reset",
+    },
+    buildResetSecret(user.passwordHash),
+    {
+      expiresIn: "15m",
+    },
+  );
+
+  return {
+    message: "If the account exists, password reset instructions will be sent.",
+    ...(env.nodeEnv === "production" ? {} : { previewToken: resetToken }),
+  };
+};
+
+export const resetUserPassword = async ({ token, password }) => {
+  const decoded = jwt.decode(token);
+
+  if (!decoded || typeof decoded !== "object" || !decoded.sub) {
+    throw new ApiError(400, "Invalid or expired reset token");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: String(decoded.sub) },
+  });
+
+  if (!user) {
+    throw new ApiError(400, "Invalid or expired reset token");
+  }
+
+  try {
+    const verified = jwt.verify(token, buildResetSecret(user.passwordHash));
+
+    if (typeof verified !== "object" || verified.purpose !== "password-reset") {
+      throw new ApiError(400, "Invalid or expired reset token");
+    }
+  } catch {
+    throw new ApiError(400, "Invalid or expired reset token");
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      passwordHash,
+    },
+  });
+
+  return {
+    message: "Password reset successful",
+  };
+};
 
 export const getAuthUserProfile = async (userId) =>
   prisma.user.findUnique({

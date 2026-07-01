@@ -36,13 +36,13 @@ const salePaymentSchema = z.object({
 });
 
 export const getSales = asyncHandler(async (req, res) => {
-  const rows = await listSales(req.query);
+  const rows = await listSales(req.query, req.user);
   res.json(apiResponse({ data: rows }));
 });
 
 export const createSale = asyncHandler(async (req, res) => {
   const payload = saleSchema.parse(req.body);
-  const result = await createSaleTransaction(payload, req.user.id);
+  const result = await createSaleTransaction(payload, req.user);
 
   res.status(201).json(
     apiResponse({
@@ -53,7 +53,7 @@ export const createSale = asyncHandler(async (req, res) => {
 });
 
 export const getSale = asyncHandler(async (req, res) => {
-  const row = await getSaleById(req.params.id);
+  const row = await getSaleById(req.params.id, req.user);
   res.json(apiResponse({ data: row }));
 });
 
@@ -64,14 +64,14 @@ export const postSalePayment = asyncHandler(async (req, res) => {
       saleId: req.params.id,
       ...payload,
     },
-    req.user.id,
+    req.user,
   );
 
   res.status(201).json(apiResponse({ message: "Sale payment recorded", data: row }));
 });
 
 export const getSaleReceipt = asyncHandler(async (req, res) => {
-  const row = await getSaleById(req.params.id);
+  const row = await getSaleById(req.params.id, req.user);
   res.json(
     apiResponse({
       data: {

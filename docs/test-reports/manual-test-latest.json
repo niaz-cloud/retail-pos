@@ -1,155 +1,267 @@
 {
-  "generatedAt": "2026-06-28T16:00:16.345Z",
-  "mode": "smoke",
-  "apiBase": "http://localhost:5000/api/v1",
-  "passed": 21,
+  "generatedAt": "2026-06-29T10:39:25.111Z",
+  "mode": "write",
+  "apiBase": "http://localhost/api/v1",
+  "passed": 37,
   "failed": 0,
   "results": [
     {
       "name": "API health",
       "ok": true,
-      "detail": "Retail POS API is healthy",
-      "durationMs": 63,
+      "detail": "Retail POS gateway is healthy",
+      "durationMs": 53,
       "severity": "info"
     },
     {
       "name": "Auth login",
       "ok": true,
       "detail": "Login successful as superadmin@retailpos.local",
-      "durationMs": 143,
+      "durationMs": 254,
       "severity": "critical"
     },
     {
       "name": "Auth profile",
       "ok": true,
       "detail": "Super Admin (Super Admin)",
-      "durationMs": 19,
+      "durationMs": 70,
       "severity": "critical"
     },
     {
       "name": "Dashboard snapshot",
       "ok": true,
-      "detail": "sales=118, purchases=5",
-      "durationMs": 53,
+      "detail": "sales=12, purchases=2",
+      "durationMs": 185,
       "severity": "info"
     },
     {
       "name": "Outlets list",
       "ok": true,
-      "detail": "count=4",
-      "durationMs": 37,
+      "detail": "count=2",
+      "durationMs": 45,
       "severity": "info"
     },
     {
       "name": "Accounts list",
       "ok": true,
       "detail": "count=5",
-      "durationMs": 29,
+      "durationMs": 58,
       "severity": "info"
     },
     {
       "name": "Products list",
       "ok": true,
-      "detail": "count=7",
-      "durationMs": 27,
+      "detail": "count=3",
+      "durationMs": 54,
       "severity": "info"
     },
     {
       "name": "Inventory stock",
       "ok": true,
-      "detail": "rows=7",
-      "durationMs": 25,
+      "detail": "rows=3",
+      "durationMs": 48,
       "severity": "info"
     },
     {
       "name": "Report /reports/sales/daily",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 29,
+      "durationMs": 47,
       "severity": "info"
     },
     {
       "name": "Report /reports/sales/monthly",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 25,
+      "durationMs": 42,
       "severity": "info"
     },
     {
       "name": "Report /reports/profit",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 27,
+      "durationMs": 42,
       "severity": "info"
     },
     {
       "name": "Report /reports/expenses",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 19,
+      "durationMs": 32,
       "severity": "info"
     },
     {
       "name": "Report /reports/customer-dues",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 17,
+      "durationMs": 38,
       "severity": "info"
     },
     {
       "name": "Report /reports/supplier-dues",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 16,
+      "durationMs": 29,
       "severity": "info"
     },
     {
       "name": "Report /reports/product-profit",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 19,
+      "durationMs": 29,
       "severity": "info"
     },
     {
       "name": "Report /reports/category-profit",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 21,
+      "durationMs": 36,
       "severity": "info"
     },
     {
       "name": "Report /reports/stock",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 21,
+      "durationMs": 34,
       "severity": "info"
     },
     {
       "name": "Report /reports/profit-loss",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 27,
+      "durationMs": 42,
       "severity": "info"
     },
     {
       "name": "Report /reports/balance-sheet",
       "ok": true,
       "detail": "status=200; type=application/json; charset=utf-8",
-      "durationMs": 17,
+      "durationMs": 26,
       "severity": "info"
     },
     {
       "name": "Report /reports/export/pdf",
       "ok": true,
       "detail": "status=200; type=text/html; charset=utf-8",
-      "durationMs": 53,
+      "durationMs": 80,
       "severity": "info"
     },
     {
       "name": "Report /reports/export/excel",
       "ok": true,
       "detail": "status=200; type=text/csv; charset=utf-8",
+      "durationMs": 25,
+      "severity": "info"
+    },
+    {
+      "name": "Create category",
+      "ok": true,
+      "detail": "QA Category 1782729563226",
+      "durationMs": 24,
+      "severity": "critical"
+    },
+    {
+      "name": "Create brand",
+      "ok": true,
+      "detail": "QA Brand 1782729563226",
+      "durationMs": 16,
+      "severity": "critical"
+    },
+    {
+      "name": "Create outlet",
+      "ok": true,
+      "detail": "QA3226",
+      "durationMs": 54,
+      "severity": "critical"
+    },
+    {
+      "name": "Load outlet accounts",
+      "ok": true,
+      "detail": "cash=yes, bank=yes",
+      "durationMs": 17,
+      "severity": "critical"
+    },
+    {
+      "name": "Create product",
+      "ok": true,
+      "detail": "QA-SKU-1782729563226",
+      "durationMs": 29,
+      "severity": "critical"
+    },
+    {
+      "name": "Create customer",
+      "ok": true,
+      "detail": "QA Customer 1782729563226",
+      "durationMs": 14,
+      "severity": "critical"
+    },
+    {
+      "name": "Create supplier",
+      "ok": true,
+      "detail": "QA Supplier 1782729563226",
       "durationMs": 19,
+      "severity": "critical"
+    },
+    {
+      "name": "Inventory adjustment",
+      "ok": true,
+      "detail": "Stock adjustment recorded",
+      "durationMs": 42,
+      "severity": "critical"
+    },
+    {
+      "name": "Create sale",
+      "ok": true,
+      "detail": "INV-1782729564784",
+      "durationMs": 97,
+      "severity": "critical"
+    },
+    {
+      "name": "Sale payment",
+      "ok": true,
+      "detail": "Sale payment recorded",
+      "durationMs": 44,
+      "severity": "critical"
+    },
+    {
+      "name": "Create purchase",
+      "ok": true,
+      "detail": "PUR-1782729564936",
+      "durationMs": 84,
+      "severity": "critical"
+    },
+    {
+      "name": "Purchase GRN",
+      "ok": true,
+      "detail": "Goods received successfully",
+      "durationMs": 36,
+      "severity": "critical"
+    },
+    {
+      "name": "Purchase return",
+      "ok": true,
+      "detail": "Purchase return recorded",
+      "durationMs": 37,
+      "severity": "critical"
+    },
+    {
+      "name": "Create expense",
+      "ok": true,
+      "detail": "Expense recorded successfully",
+      "durationMs": 26,
+      "severity": "info"
+    },
+    {
+      "name": "Create income",
+      "ok": true,
+      "detail": "Income recorded successfully",
+      "durationMs": 31,
+      "severity": "info"
+    },
+    {
+      "name": "Account transfer",
+      "ok": true,
+      "detail": "Fund transfer recorded",
+      "durationMs": 28,
       "severity": "info"
     }
   ]

@@ -1,18 +1,20 @@
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
 import { parsePagination } from "../utils/pagination.js";
+import { resolveScopedOutletId, scopeQueryToOutlet } from "../utils/accessScope.js";
 
-export const listInventoryStock = async (query) => {
-  const { page, limit, skip } = parsePagination(query);
+export const listInventoryStock = async (query, user) => {
+  const scopedQuery = scopeQueryToOutlet(query, user);
+  const { page, limit, skip } = parsePagination(scopedQuery);
   const where = {
-    ...(query.outletId ? { outletId: query.outletId } : {}),
-    ...(query.search
+    ...(scopedQuery.outletId ? { outletId: scopedQuery.outletId } : {}),
+    ...(scopedQuery.search
       ? {
           product: {
             OR: [
-              { name: { contains: query.search, mode: "insensitive" } },
-              { sku: { contains: query.search, mode: "insensitive" } },
-              { barcode: { contains: query.search, mode: "insensitive" } },
+              { name: { contains: scopedQuery.search, mode: "insensitive" } },
+              { sku: { contains: scopedQuery.search, mode: "insensitive" } },
+              { barcode: { contains: scopedQuery.search, mode: "insensitive" } },
             ],
           },
         }
@@ -41,11 +43,12 @@ export const listInventoryStock = async (query) => {
   return { rows, pagination: { page, limit, total } };
 };
 
-export const listInventoryHistory = async (query) => {
-  const { page, limit, skip } = parsePagination(query);
+export const listInventoryHistory = async (query, user) => {
+  const scopedQuery = scopeQueryToOutlet(query, user);
+  const { page, limit, skip } = parsePagination(scopedQuery);
   const where = {
-    ...(query.outletId ? { outletId: query.outletId } : {}),
-    ...(query.productId ? { productId: query.productId } : {}),
+    ...(scopedQuery.outletId ? { outletId: scopedQuery.outletId } : {}),
+    ...(scopedQuery.productId ? { productId: scopedQuery.productId } : {}),
   };
 
   const [rows, total] = await Promise.all([
@@ -118,25 +121,28 @@ const applyStockAdjustment = async ({ outletId, productId, quantity, movementTyp
     });
   });
 
-export const createStockAdjustment = async (payload, userId) =>
+export const createStockAdjustment = async (payload, user) =>
   applyStockAdjustment({
     ...payload,
-    userId,
+    outletId: resolveScopedOutletId(user, payload.outletId),
+    userId: user.id,
     movementType: payload.direction === "IN" ? "ADJUSTMENT_IN" : "ADJUSTMENT_OUT",
   });
 
-export const createWastage = async (payload, userId) =>
+export const createWastage = async (payload, user) =>
   applyStockAdjustment({
     ...payload,
-    userId,
+    outletId: resolveScopedOutletId(user, payload.outletId),
+    userId: user.id,
     movementType: "WASTAGE",
     note: payload.note ?? "Wastage entry",
   });
 
-export const listLowStockAlerts = async (query) => {
+export const listLowStockAlerts = async (query, user) => {
+  const scopedQuery = scopeQueryToOutlet(query, user);
   const stock = await prisma.productStock.findMany({
     where: {
-      ...(query.outletId ? { outletId: query.outletId } : {}),
+      ...(scopedQuery.outletId ? { outletId: scopedQuery.outletId } : {}),
     },
     include: {
       outlet: true,

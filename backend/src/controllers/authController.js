@@ -5,6 +5,7 @@ import {
   getAuthUserProfile,
   loginUser,
   requestPasswordReset,
+  resetUserPassword,
 } from "../services/authService.js";
 import { sanitizeUser } from "../utils/serializers.js";
 
@@ -15,6 +16,11 @@ const loginSchema = z.object({
 
 const forgotPasswordSchema = z.object({
   email: z.string().email(),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(10),
+  password: z.string().min(8),
 });
 
 export const login = asyncHandler(async (req, res) => {
@@ -50,10 +56,11 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 });
 
 export const resetPassword = asyncHandler(async (req, res) => {
+  const result = await resetUserPassword(resetPasswordSchema.parse(req.body));
+
   res.json(
     apiResponse({
-      message: "Reset password request accepted",
-      data: req.body,
+      message: result.message,
     }),
   );
 });

@@ -1,4 +1,5 @@
 import { Component } from "react";
+import * as Sentry from "@sentry/react";
 
 export class AppErrorBoundary extends Component {
   constructor(props) {
@@ -18,6 +19,7 @@ export class AppErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     console.error("Retail POS frontend crashed:", error, errorInfo);
+    Sentry.captureException(error, { extra: errorInfo });
   }
 
   handleReset = () => {

@@ -1,3 +1,4 @@
+import { api } from "../../services/api.js";
 import { formatCurrency, formatDateTime } from "../../utils/format.js";
 
 const printReceipt = (receipt) => {
@@ -62,6 +63,21 @@ const printReceipt = (receipt) => {
   printWindow.document.close();
 };
 
+const downloadInvoicePdf = async (receiptId) => {
+  const response = await api.get(`/sales/${receiptId}/invoice.pdf`, {
+    responseType: "blob",
+  });
+  const blob = response.data;
+  const objectUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = "invoice.pdf";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(objectUrl);
+};
+
 export function ReceiptPreview({ receipt, onClose }) {
   if (!receipt) {
     return null;
@@ -86,6 +102,13 @@ export function ReceiptPreview({ receipt, onClose }) {
             className="rounded-2xl bg-ink px-4 py-2 text-sm font-semibold text-white dark:bg-amber-500 dark:text-slate-950"
           >
             Print Receipt
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadInvoicePdf(receipt.id)}
+            className="rounded-2xl border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700"
+          >
+            Invoice PDF
           </button>
           <button
             type="button"

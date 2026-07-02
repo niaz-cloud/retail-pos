@@ -1,6 +1,7 @@
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
 import { normalizeNullable, parsePagination } from "../utils/pagination.js";
+import { queueNotification } from "./notificationService.js";
 
 const buildPartyPagination = async (modelName, query, include, searchFields) => {
   const { page, limit, skip } = parsePagination(query);
@@ -56,8 +57,8 @@ export const getCustomerById = async (id) => {
   return customer;
 };
 
-export const createCustomer = async (payload) =>
-  prisma.customer.create({
+export const createCustomer = async (payload) => {
+  const customer = await prisma.customer.create({
     data: {
       fullName: payload.fullName,
       phone: normalizeNullable(payload.phone),
@@ -66,6 +67,16 @@ export const createCustomer = async (payload) =>
       openingDue: payload.openingDue ?? 0,
     },
   });
+
+  await queueNotification({
+    type: "NEW_CUSTOMER",
+    title: "New customer added",
+    message: `${customer.fullName} was added to the customer registry.`,
+    link: "/customers",
+  });
+
+  return customer;
+};
 
 export const updateCustomer = async (id, payload) => {
   await getCustomerById(id);

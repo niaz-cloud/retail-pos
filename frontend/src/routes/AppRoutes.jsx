@@ -1,117 +1,146 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "../components/common/ProtectedRoute.jsx";
 import { RequirePermission } from "../components/common/RequirePermission.jsx";
+import { LoadingSpinner } from "../components/common/LoadingSpinner.jsx";
 import { DashboardLayout } from "../layouts/DashboardLayout.jsx";
-import { AccountsPage } from "../pages/accounts/AccountsPage.jsx";
-import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage.jsx";
-import { LoginPage } from "../pages/auth/LoginPage.jsx";
-import { CustomersPage } from "../pages/customers/CustomersPage.jsx";
-import { DashboardPage } from "../pages/dashboard/DashboardPage.jsx";
-import { ForbiddenPage } from "../pages/ForbiddenPage.jsx";
-import { InventoryPage } from "../pages/inventory/InventoryPage.jsx";
-import { NotFoundPage } from "../pages/NotFoundPage.jsx";
-import { OutletsPage } from "../pages/outlets/OutletsPage.jsx";
-import { PosPage } from "../pages/pos/PosPage.jsx";
-import { ProductsPage } from "../pages/products/ProductsPage.jsx";
-import { PurchasesPage } from "../pages/purchases/PurchasesPage.jsx";
-import { ReportsPage } from "../pages/reports/ReportsPage.jsx";
-import { SuppliersPage } from "../pages/suppliers/SuppliersPage.jsx";
-import { UsersPage } from "../pages/users/UsersPage.jsx";
+
+const LoginPage = lazy(() => import("../pages/auth/LoginPage.jsx").then((module) => ({ default: module.LoginPage })));
+const ForgotPasswordPage = lazy(() =>
+  import("../pages/auth/ForgotPasswordPage.jsx").then((module) => ({ default: module.ForgotPasswordPage })),
+);
+const DashboardPage = lazy(() =>
+  import("../pages/dashboard/DashboardPage.jsx").then((module) => ({ default: module.DashboardPage })),
+);
+const UsersPage = lazy(() => import("../pages/users/UsersPage.jsx").then((module) => ({ default: module.UsersPage })));
+const PosPage = lazy(() => import("../pages/pos/PosPage.jsx").then((module) => ({ default: module.PosPage })));
+const ProductsPage = lazy(() =>
+  import("../pages/products/ProductsPage.jsx").then((module) => ({ default: module.ProductsPage })),
+);
+const InventoryPage = lazy(() =>
+  import("../pages/inventory/InventoryPage.jsx").then((module) => ({ default: module.InventoryPage })),
+);
+const PurchasesPage = lazy(() =>
+  import("../pages/purchases/PurchasesPage.jsx").then((module) => ({ default: module.PurchasesPage })),
+);
+const CustomersPage = lazy(() =>
+  import("../pages/customers/CustomersPage.jsx").then((module) => ({ default: module.CustomersPage })),
+);
+const SuppliersPage = lazy(() =>
+  import("../pages/suppliers/SuppliersPage.jsx").then((module) => ({ default: module.SuppliersPage })),
+);
+const AccountsPage = lazy(() =>
+  import("../pages/accounts/AccountsPage.jsx").then((module) => ({ default: module.AccountsPage })),
+);
+const ReportsPage = lazy(() =>
+  import("../pages/reports/ReportsPage.jsx").then((module) => ({ default: module.ReportsPage })),
+);
+const OutletsPage = lazy(() =>
+  import("../pages/outlets/OutletsPage.jsx").then((module) => ({ default: module.OutletsPage })),
+);
+const ForbiddenPage = lazy(() =>
+  import("../pages/ForbiddenPage.jsx").then((module) => ({ default: module.ForbiddenPage })),
+);
+const NotFoundPage = lazy(() =>
+  import("../pages/NotFoundPage.jsx").then((module) => ({ default: module.NotFoundPage })),
+);
+
+const withLoader = (node) => <Suspense fallback={<LoadingSpinner />}>{node}</Suspense>;
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/forbidden" element={<ForbiddenPage />} />
+      <Route path="/login" element={withLoader(<LoginPage />)} />
+      <Route path="/forgot-password" element={withLoader(<ForgotPasswordPage />)} />
+      <Route path="/forbidden" element={withLoader(<ForbiddenPage />)} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={withLoader(<DashboardPage />)} />
           <Route
             path="/users"
-            element={
+            element={withLoader(
               <RequirePermission permission="users.view">
                 <UsersPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/pos"
-            element={
+            element={withLoader(
               <RequirePermission permission="sales.manage">
                 <PosPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/products"
-            element={
+            element={withLoader(
               <RequirePermission permission="products.view">
                 <ProductsPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/inventory"
-            element={
+            element={withLoader(
               <RequirePermission permission="inventory.view">
                 <InventoryPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/purchases"
-            element={
+            element={withLoader(
               <RequirePermission permission="purchases.view">
                 <PurchasesPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/customers"
-            element={
+            element={withLoader(
               <RequirePermission permission="customers.view">
                 <CustomersPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/suppliers"
-            element={
+            element={withLoader(
               <RequirePermission permission="suppliers.view">
                 <SuppliersPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/accounts"
-            element={
+            element={withLoader(
               <RequirePermission permission="accounts.view">
                 <AccountsPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/reports"
-            element={
+            element={withLoader(
               <RequirePermission permission="reports.view">
                 <ReportsPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
           <Route
             path="/outlets"
-            element={
+            element={withLoader(
               <RequirePermission permission="outlets.view">
                 <OutletsPage />
-              </RequirePermission>
-            }
+              </RequirePermission>,
+            )}
           />
         </Route>
       </Route>
 
-      <Route path="/404" element={<NotFoundPage />} />
+      <Route path="/404" element={withLoader(<NotFoundPage />)} />
       <Route path="*" element={<Navigate to="/404" replace />} />
     </Routes>
   );

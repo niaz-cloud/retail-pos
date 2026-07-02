@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { NotificationCenter } from "../components/common/NotificationCenter.jsx";
 import { ThemeToggle } from "../components/common/ThemeToggle.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { canAccess, getRoleWorkspace } from "../utils/permissions.js";
@@ -65,6 +66,7 @@ export function DashboardLayout() {
             </div>
 
             <div className="flex items-center gap-3">
+              <NotificationCenter />
               <ThemeToggle />
               <button
                 type="button"

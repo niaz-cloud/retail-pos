@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../components/common/PageHeader.jsx";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner.jsx";
@@ -19,6 +19,7 @@ export function PosPage() {
   const [cart, setCart] = useState([]);
   const [latestSaleId, setLatestSaleId] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
+  const [barcodeInput, setBarcodeInput] = useState("");
 
   const { data: productsData, isLoading } = useQuery({
     queryKey: ["pos-products", search],
@@ -34,19 +35,12 @@ export function PosPage() {
     retry: false,
   });
 
-  const { data: outlets = [] } = useQuery({
-    queryKey: ["outlets-select"],
+  const { data: posContext } = useQuery({
+    queryKey: ["pos-context", selectedOutletId],
     queryFn: async () => {
-      const response = await api.get("/outlets", { params: { limit: 100 } });
-      return response.data.data;
-    },
-    retry: false,
-  });
-
-  const { data: accounts = [] } = useQuery({
-    queryKey: ["accounts-select"],
-    queryFn: async () => {
-      const response = await api.get("/accounts", { params: { limit: 100 } });
+      const response = await api.get("/sales/context", {
+        params: selectedOutletId ? { outletId: selectedOutletId } : undefined,
+      });
       return response.data.data;
     },
     retry: false,
@@ -90,6 +84,33 @@ export function PosPage() {
     retry: false,
   });
 
+  const outlets = posContext?.outlets ?? [];
+  const accounts = posContext?.accounts ?? [];
+
+  useEffect(() => {
+    if (!selectedOutletId && posContext?.selectedOutletId) {
+      setSelectedOutletId(posContext.selectedOutletId);
+    }
+  }, [posContext?.selectedOutletId, selectedOutletId]);
+
+  useEffect(() => {
+    if (accounts.length === 0) {
+      if (selectedAccountId) {
+        setSelectedAccountId("");
+      }
+      return;
+    }
+
+    const selectedAccountStillAvailable = accounts.some((account) => account.id === selectedAccountId);
+    if (selectedAccountStillAvailable) {
+      return;
+    }
+
+    const preferredAccountId =
+      accounts.find((account) => account.type === "CASH")?.id ?? accounts[0]?.id ?? "";
+    setSelectedAccountId(preferredAccountId);
+  }, [accounts, selectedAccountId]);
+
   const addToCart = (product) => {
     setCheckoutError("");
     setCart((current) => {
@@ -110,6 +131,22 @@ export function PosPage() {
         },
       ];
     });
+  };
+
+  const handleBarcodeSubmit = async (event) => {
+    event.preventDefault();
+
+    if (!barcodeInput.trim()) {
+      return;
+    }
+
+    try {
+      const response = await api.get(`/products/barcode/${encodeURIComponent(barcodeInput.trim())}`);
+      addToCart(response.data.data);
+      setBarcodeInput("");
+    } catch (error) {
+      setCheckoutError(getApiErrorMessage(error, "No product matched that barcode."));
+    }
   };
 
   const updateCartQuantity = (productId, quantity) => {
@@ -227,6 +264,21 @@ export function PosPage() {
             />
           </div>
 
+          <form onSubmit={handleBarcodeSubmit} className="mt-4 flex flex-col gap-3 md:flex-row">
+            <input
+              placeholder="Scan barcode and press Enter"
+              value={barcodeInput}
+              onChange={(event) => setBarcodeInput(event.target.value)}
+              className="flex-1 rounded-2xl border border-slate-300 bg-white/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-950/50"
+            />
+            <button
+              type="submit"
+              className="rounded-2xl border border-slate-300 px-5 py-3 text-sm font-semibold dark:border-slate-700"
+            >
+              Add by Barcode
+            </button>
+          </form>
+
           <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {products.map((item) => (
               <div
@@ -284,6 +336,7 @@ export function PosPage() {
                   <select
                     value={selectedOutletId}
                     onChange={(event) => setSelectedOutletId(event.target.value)}
+                    disabled={outlets.length <= 1}
                     className="w-full rounded-2xl border border-slate-300 bg-white/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-950/50"
                   >
                     <option value="">Choose outlet</option>
@@ -293,6 +346,11 @@ export function PosPage() {
                       </option>
                     ))}
                   </select>
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    {outlets.length <= 1
+                      ? "Your assigned outlet is selected automatically for POS checkout."
+                      : "Choose the outlet where this sale is being processed."}
+                  </p>
                 </label>
 
                 <label className="block">
@@ -388,6 +446,7 @@ export function PosPage() {
                   <select
                     value={selectedAccountId}
                     onChange={(event) => setSelectedAccountId(event.target.value)}
+                    disabled={accounts.length === 0}
                     className="w-full rounded-2xl border border-slate-300 bg-white/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-950/50"
                   >
                     <option value="">Choose account {isDueSale ? "(optional for due sale)" : ""}</option>

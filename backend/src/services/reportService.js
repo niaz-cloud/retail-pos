@@ -64,6 +64,32 @@ const getSalesBase = async (query) =>
     orderBy: { saleDate: "desc" },
   });
 
+const getPurchasesBase = async (query) =>
+  prisma.purchase.findMany({
+    where: {
+      ...(query.outletId ? { outletId: query.outletId } : {}),
+      ...(query.supplierId ? { supplierId: query.supplierId } : {}),
+      ...(query.dateFrom || query.dateTo
+        ? {
+            purchaseDate: {
+              ...(query.dateFrom ? { gte: new Date(query.dateFrom) } : {}),
+              ...(query.dateTo ? { lte: new Date(`${query.dateTo}T23:59:59.999Z`) } : {}),
+            },
+          }
+        : {}),
+    },
+    include: {
+      outlet: true,
+      supplier: true,
+      items: {
+        include: {
+          product: true,
+        },
+      },
+    },
+    orderBy: { purchaseDate: "desc" },
+  });
+
 const summarizeSales = (sales) => ({
   sales: sales.reduce((sum, sale) => sum + toAmount(sale.grandTotal), 0),
   paid: sales.reduce((sum, sale) => sum + toAmount(sale.paidAmount), 0),
@@ -118,6 +144,30 @@ export const getMonthlySalesReport = async ({ query, user }) => {
       sales: rows.reduce((sum, row) => sum + row.sales, 0),
       paid: rows.reduce((sum, row) => sum + row.paid, 0),
       due: rows.reduce((sum, row) => sum + row.due, 0),
+    },
+  };
+};
+
+export const getPurchaseReport = async ({ query, user }) => {
+  const purchases = await getPurchasesBase(getScopedQuery(query, user));
+
+  return {
+    rows: purchases.map((purchase) => ({
+      id: purchase.id,
+      referenceNo: purchase.referenceNo,
+      date: purchase.purchaseDate,
+      outlet: purchase.outlet?.name,
+      supplier: purchase.supplier?.companyName,
+      status: purchase.status,
+      grandTotal: toAmount(purchase.grandTotal),
+      paidAmount: toAmount(purchase.paidAmount),
+      dueAmount: toAmount(purchase.dueAmount),
+      itemCount: purchase.items.length,
+    })),
+    totals: {
+      grandTotal: purchases.reduce((sum, row) => sum + toAmount(row.grandTotal), 0),
+      paidAmount: purchases.reduce((sum, row) => sum + toAmount(row.paidAmount), 0),
+      dueAmount: purchases.reduce((sum, row) => sum + toAmount(row.dueAmount), 0),
     },
   };
 };

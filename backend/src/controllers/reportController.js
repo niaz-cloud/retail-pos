@@ -6,6 +6,7 @@ import {
   getCustomerDueReport,
   getExpenseReport,
   getMonthlySalesReport,
+  getPurchaseReport,
   getProductProfitReport,
   getProfitLossStatement,
   getProfitReport,
@@ -13,6 +14,7 @@ import {
   getStockReport,
   getSupplierDueReport,
 } from "../services/reportService.js";
+import { buildPdfBuffer, buildWorkbookBuffer } from "../services/reportExportService.js";
 
 export const getDailySalesReport = asyncHandler(async (req, res) => {
   const report = await getSalesReport({
@@ -35,6 +37,7 @@ const buildReportHandler = (service) =>
 
 export const getMonthlySales = buildReportHandler(getMonthlySalesReport);
 export const getCustomSales = buildReportHandler(getSalesReport);
+export const getPurchases = buildReportHandler(getPurchaseReport);
 export const getProfit = buildReportHandler(getProfitReport);
 export const getExpenses = buildReportHandler(getExpenseReport);
 export const getCustomerDues = buildReportHandler(getCustomerDueReport);
@@ -45,81 +48,170 @@ export const getStock = buildReportHandler(getStockReport);
 export const getProfitLoss = buildReportHandler(getProfitLossStatement);
 export const getBalanceSheetReport = buildReportHandler(getBalanceSheet);
 
+const reportDefinitions = {
+  sales: {
+    title: "Sales Report",
+    subtitle: "Daily and date-range sales summary",
+    columns: [
+      { key: "invoiceNo", label: "Invoice" },
+      { key: "date", label: "Date" },
+      { key: "outlet", label: "Outlet" },
+      { key: "customer", label: "Customer" },
+      { key: "status", label: "Status" },
+      { key: "grandTotal", label: "Grand Total" },
+    ],
+    loader: getSalesReport,
+    filenameBase: "sales-report",
+  },
+  purchase: {
+    title: "Purchase Report",
+    subtitle: "Purchasing summary by supplier and outlet",
+    columns: [
+      { key: "referenceNo", label: "Reference" },
+      { key: "date", label: "Date" },
+      { key: "outlet", label: "Outlet" },
+      { key: "supplier", label: "Supplier" },
+      { key: "status", label: "Status" },
+      { key: "grandTotal", label: "Grand Total" },
+    ],
+    loader: getPurchaseReport,
+    filenameBase: "purchase-report",
+  },
+  expense: {
+    title: "Expense Report",
+    subtitle: "Operational expense register",
+    columns: [
+      { key: "date", label: "Date" },
+      { key: "title", label: "Title" },
+      { key: "category", label: "Category" },
+      { key: "outlet", label: "Outlet" },
+      { key: "account", label: "Account" },
+      { key: "amount", label: "Amount" },
+    ],
+    loader: getExpenseReport,
+    filenameBase: "expense-report",
+  },
+  stock: {
+    title: "Stock Report",
+    subtitle: "Inventory position and low stock flags",
+    columns: [
+      { key: "outlet", label: "Outlet" },
+      { key: "product", label: "Product" },
+      { key: "sku", label: "SKU" },
+      { key: "category", label: "Category" },
+      { key: "brand", label: "Brand" },
+      { key: "quantity", label: "Quantity" },
+      { key: "reorderLevel", label: "Reorder" },
+      { key: "lowStock", label: "Low Stock" },
+    ],
+    loader: getStockReport,
+    filenameBase: "stock-report",
+  },
+  profit: {
+    title: "Profit Report",
+    subtitle: "Revenue, cost, and profit breakdown",
+    columns: [
+      { key: "invoiceNo", label: "Invoice" },
+      { key: "date", label: "Date" },
+      { key: "revenue", label: "Revenue" },
+      { key: "cost", label: "Cost" },
+      { key: "profit", label: "Profit" },
+    ],
+    loader: getProfitReport,
+    filenameBase: "profit-report",
+  },
+};
+
+const balanceSheetToRows = (report) => [
+  ...report.assets.map((item) => ({ section: "Assets", name: item.name, type: item.type, balance: item.currentBalance })),
+  ...report.liabilities.map((item) => ({
+    section: "Liabilities",
+    name: item.name,
+    type: item.type,
+    balance: item.currentBalance,
+  })),
+  ...report.equity.map((item) => ({ section: "Equity", name: item.name, type: item.type, balance: item.currentBalance })),
+];
+
+const resolveReportExport = async (reportType, query, user) => {
+  if (reportType === "profit-loss") {
+    const report = await getProfitLossStatement({ query, user });
+    return {
+      title: "Profit & Loss Statement",
+      subtitle: "Income, expense, and net profit snapshot",
+      filenameBase: "profit-loss",
+      columns: [
+        { key: "section", label: "Section" },
+        { key: "label", label: "Label" },
+        { key: "amount", label: "Amount" },
+      ],
+      rows: [
+        { section: "Income", label: "Sales Revenue", amount: report.income.salesRevenue },
+        { section: "Income", label: "Other Income", amount: report.income.otherIncome },
+        { section: "Income", label: "Total Income", amount: report.income.totalIncome },
+        { section: "Expenses", label: "Cost of Goods Sold", amount: report.expenses.costOfGoodsSold },
+        { section: "Expenses", label: "Operating Expenses", amount: report.expenses.operatingExpenses },
+        { section: "Expenses", label: "Total Expenses", amount: report.expenses.totalExpenses },
+        { section: "Result", label: "Net Profit", amount: report.netProfit },
+      ],
+      totals: { netProfit: report.netProfit },
+    };
+  }
+
+  if (reportType === "balance-sheet") {
+    const report = await getBalanceSheet({ query, user });
+    return {
+      title: "Balance Sheet",
+      subtitle: "Assets, liabilities, and equity balances",
+      filenameBase: "balance-sheet",
+      columns: [
+        { key: "section", label: "Section" },
+        { key: "name", label: "Account" },
+        { key: "type", label: "Type" },
+        { key: "balance", label: "Balance" },
+      ],
+      rows: balanceSheetToRows(report),
+      totals: report.totals,
+    };
+  }
+
+  const definition = reportDefinitions[reportType] ?? reportDefinitions.sales;
+  const report = await definition.loader({ query, user });
+
+  return {
+    title: definition.title,
+    subtitle: definition.subtitle,
+    filenameBase: definition.filenameBase,
+    columns: definition.columns,
+    rows: report.rows ?? [],
+    totals: report.totals ?? {},
+  };
+};
+
 export const getPdfExport = asyncHandler(async (req, res) => {
-  const report = await getSalesReport({ query: req.query, user: req.user });
-  const rows = report.rows
-    .map(
-      (row) => `
-        <tr>
-          <td>${row.invoiceNo}</td>
-          <td>${new Date(row.date).toLocaleString()}</td>
-          <td>${row.outlet}</td>
-          <td>${row.customer}</td>
-          <td>${row.status}</td>
-          <td>${row.grandTotal.toFixed(2)}</td>
-        </tr>`,
-    )
-    .join("");
+  const reportType = req.query.reportType ?? "sales";
+  const payload = await resolveReportExport(reportType, req.query, req.user);
+  const buffer = await buildPdfBuffer(payload);
 
-  const html = `<!doctype html>
-  <html>
-    <head>
-      <meta charset="utf-8" />
-      <title>Sales Report Export</title>
-      <style>
-        body { font-family: Arial, sans-serif; padding: 24px; }
-        h1 { margin-bottom: 8px; }
-        p { color: #555; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; font-size: 12px; }
-        th { background: #f3f3f3; }
-      </style>
-    </head>
-    <body>
-      <h1>Sales Report</h1>
-      <p>Generated at ${new Date().toLocaleString()}</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Invoice</th>
-            <th>Date</th>
-            <th>Outlet</th>
-            <th>Customer</th>
-            <th>Status</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </body>
-  </html>`;
-
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Content-Disposition", 'inline; filename="sales-report.html"');
-  res.send(html);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${payload.filenameBase}.pdf"`);
+  res.send(buffer);
 });
 
 export const getExcelExport = asyncHandler(async (req, res) => {
-  const report = await getStockReport({ query: req.query, user: req.user });
-  const headers = ["Outlet", "Product", "SKU", "Category", "Brand", "Quantity", "Reorder Level", "Low Stock"];
-  const rows = report.rows.map((row) =>
-    [
-      row.outlet,
-      row.product,
-      row.sku,
-      row.category,
-      row.brand,
-      row.quantity,
-      row.reorderLevel,
-      row.lowStock ? "Yes" : "No",
-    ]
-      .map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`)
-      .join(","),
+  const reportType = req.query.reportType ?? "stock";
+  const payload = await resolveReportExport(reportType, req.query, req.user);
+  const buffer = await buildWorkbookBuffer({
+    sheetName: payload.title.slice(0, 31),
+    columns: payload.columns,
+    rows: payload.rows,
+    totals: payload.totals,
+  });
+
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   );
-
-  const csv = [headers.join(","), ...rows].join("\n");
-
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", 'attachment; filename="stock-report.csv"');
-  res.send(csv);
+  res.setHeader("Content-Disposition", `attachment; filename="${payload.filenameBase}.xlsx"`);
+  res.send(Buffer.from(buffer));
 });

@@ -15,12 +15,14 @@ const loginRateLimit = createRateLimiter({
   limit: 5,
   windowMs: 15 * 60 * 1000,
   message: "Too many login attempts. Please wait 15 minutes and try again.",
+  keyBuilder: (req) => String(req.body?.email ?? "anonymous").trim().toLowerCase(),
 });
 const resetRateLimit = createRateLimiter({
   keyPrefix: "auth-reset",
   limit: 3,
   windowMs: 15 * 60 * 1000,
   message: "Too many password reset attempts. Please wait 15 minutes and try again.",
+  keyBuilder: (req) => String(req.body?.email ?? req.body?.token ?? "anonymous").trim().toLowerCase(),
 });
 
 router.post("/login", loginRateLimit, login);

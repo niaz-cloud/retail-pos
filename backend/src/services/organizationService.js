@@ -4,6 +4,8 @@ import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
 import { enforceOutletAccess, scopeQueryToOutlet } from "../utils/accessScope.js";
 import { normalizeNullable, parsePagination } from "../utils/pagination.js";
+import { sendWelcomeEmail } from "./emailService.js";
+import { queueNotification } from "./notificationService.js";
 
 const buildOutletAccountCodePrefix = (code) => {
   const normalized = String(code ?? "")
@@ -105,6 +107,7 @@ export const createOutlet = async (payload) =>
         address: normalizeNullable(payload.address),
         phone: normalizeNullable(payload.phone),
         email: normalizeNullable(payload.email),
+        logoUrl: normalizeNullable(payload.logoUrl),
         managerName: normalizeNullable(payload.managerName),
       },
     });
@@ -127,6 +130,7 @@ export const updateOutlet = async (id, payload, user) => {
       address: normalizeNullable(payload.address),
       phone: normalizeNullable(payload.phone),
       email: normalizeNullable(payload.email),
+      logoUrl: normalizeNullable(payload.logoUrl),
       managerName: normalizeNullable(payload.managerName),
     },
   });
@@ -276,13 +280,14 @@ export const getUserById = async (id) => {
 export const createUser = async (payload) => {
   const passwordHash = await bcrypt.hash(payload.password, 10);
 
-  return prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       roleId: payload.roleId,
       outletId: normalizeNullable(payload.outletId),
       fullName: payload.fullName,
       email: payload.email,
       phone: normalizeNullable(payload.phone),
+      avatarUrl: normalizeNullable(payload.avatarUrl),
       passwordHash,
       status: payload.status ?? "ACTIVE",
     },
@@ -291,6 +296,20 @@ export const createUser = async (payload) => {
       outlet: true,
     },
   });
+
+  await Promise.all([
+    sendWelcomeEmail(user),
+    queueNotification({
+      userId: user.id,
+      outletId: user.outletId,
+      type: "USER_CREATED",
+      title: "User account created",
+      message: `${user.fullName} has been added to Retail POS.`,
+      link: "/users",
+    }),
+  ]);
+
+  return user;
 };
 
 export const updateUser = async (id, payload) => {
@@ -302,6 +321,8 @@ export const updateUser = async (id, payload) => {
     fullName: payload.fullName ?? existing.fullName,
     email: payload.email ?? existing.email,
     phone: payload.phone === undefined ? existing.phone : normalizeNullable(payload.phone),
+    avatarUrl:
+      payload.avatarUrl === undefined ? existing.avatarUrl : normalizeNullable(payload.avatarUrl),
     status: payload.status ?? existing.status,
   };
 

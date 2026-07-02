@@ -1,6 +1,10 @@
 import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
 import { enforceOutletAccess, resolveScopedOutletId, scopeQueryToOutlet } from "../utils/accessScope.js";
+import { listAccounts } from "./accountingService.js";
+import { sendLowStockAlertEmail, sendSaleReceiptEmail } from "./emailService.js";
+import { queueNotification } from "./notificationService.js";
+import { listOutlets } from "./organizationService.js";
 
 const toMoney = (value) => Number(Number(value ?? 0).toFixed(2));
 
@@ -49,6 +53,26 @@ export const listSales = async (query, user) => {
     orderBy: { saleDate: "desc" },
     take: Number(scopedQuery.limit ?? 20),
   });
+};
+
+export const getPosContext = async (query, user) => {
+  const outletResult = await listOutlets({ ...query, limit: 100 }, user);
+  const derivedOutletId =
+    query.outletId ??
+    (outletResult.rows.length === 1 ? outletResult.rows[0].id : null);
+  const accountResult = await listAccounts(
+    {
+      limit: 100,
+      ...(derivedOutletId ? { outletId: derivedOutletId } : {}),
+    },
+    user,
+  );
+
+  return {
+    outlets: outletResult.rows,
+    accounts: accountResult.rows,
+    selectedOutletId: derivedOutletId,
+  };
 };
 
 export const getSaleById = async (id, user, db = prisma) => {
@@ -187,7 +211,7 @@ export const createSaleTransaction = async (payload, user) => {
     return accumulator;
   }, new Map());
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     if (payload.accountId) {
       const account = await getAccessibleAccount(tx, payload.accountId, user);
       ensureAccountMatchesOutlet(account, outletId, "Payment");
@@ -411,4 +435,61 @@ export const createSaleTransaction = async (payload, user) => {
 
     return getSaleById(sale.id, user, tx);
   });
+
+  await Promise.all([
+    queueNotification({
+      outletId: result.outletId,
+      userId: user.id,
+      type: "NEW_SALE",
+      title: "New sale completed",
+      message: `${result.invoiceNo} completed for ${Number(result.grandTotal).toFixed(2)}.`,
+      link: "/pos",
+    }),
+    sendSaleReceiptEmail(result.id),
+  ]);
+
+  const refreshedStocks = await prisma.productStock.findMany({
+    where: {
+      outletId: result.outletId,
+      productId: { in: result.items.map((item) => item.productId) },
+    },
+    include: {
+      outlet: true,
+      product: true,
+    },
+  });
+
+  const lowStockItems = refreshedStocks.filter(
+    (stock) => stock.quantity <= Number(stock.product?.reorderLevel ?? 0),
+  );
+
+  if (lowStockItems.length > 0) {
+    await Promise.all([
+      ...lowStockItems.map((item) =>
+        queueNotification({
+          outletId: result.outletId,
+          type: "LOW_STOCK",
+          title: "Low stock alert",
+          message: `${item.product.name} is now at ${item.quantity} units in ${item.outlet?.name}.`,
+          link: "/inventory",
+          metadata: {
+            productId: item.productId,
+            quantity: item.quantity,
+            reorderLevel: item.product?.reorderLevel ?? 0,
+          },
+        }),
+      ),
+      sendLowStockAlertEmail({
+        to: result.outlet?.email || user.email,
+        outletName: result.outlet?.name ?? "Outlet",
+        items: lowStockItems.map((item) => ({
+          product: item.product.name,
+          quantity: item.quantity,
+          reorderLevel: item.product?.reorderLevel ?? 0,
+        })),
+      }),
+    ]);
+  }
+
+  return result;
 };

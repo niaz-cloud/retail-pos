@@ -9,6 +9,7 @@ import {
   getExpenses,
   getMonthlySales,
   getPdfExport,
+  getPurchases,
   getProductProfit,
   getProfit,
   getProfitLoss,
@@ -22,6 +23,7 @@ const router = Router();
 router.get("/sales/daily", authenticate, authorize("reports.view"), getDailySalesReport);
 router.get("/sales/monthly", authenticate, authorize("reports.view"), getMonthlySales);
 router.get("/sales/custom", authenticate, authorize("reports.view"), getCustomSales);
+router.get("/purchases", authenticate, authorize("reports.view"), getPurchases);
 router.get("/profit", authenticate, authorize("reports.view"), getProfit);
 router.get("/expenses", authenticate, authorize("reports.view"), getExpenses);
 router.get("/customer-dues", authenticate, authorize("reports.view"), getCustomerDues);

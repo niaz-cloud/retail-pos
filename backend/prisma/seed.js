@@ -1,18 +1,11 @@
 import bcrypt from "bcryptjs";
-import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, AccountType } from "@prisma/client";
-import pg from "pg";
 import dotenv from "dotenv";
 import { permissionCatalog, rolePermissionMap } from "../src/config/permissions.js";
 
 dotenv.config();
 
-const { Pool } = pg;
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient();
 
 async function main() {
   await prisma.permission.createMany({

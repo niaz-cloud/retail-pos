@@ -5,8 +5,9 @@ const getFilename = (disposition, fallback) => {
   return match?.[1] ?? fallback;
 };
 
-export async function exportReport(format = "pdf") {
+export async function exportReport(format = "pdf", reportType = "sales") {
   const response = await api.get(`/reports/export/${format}`, {
+    params: { reportType },
     responseType: "blob",
   });
 
@@ -15,13 +16,7 @@ export async function exportReport(format = "pdf") {
   });
   const objectUrl = window.URL.createObjectURL(blob);
   const disposition = response.headers["content-disposition"];
-  const filename = getFilename(disposition, format === "excel" ? "report.csv" : "report.html");
-
-  if (blob.type.includes("text/html")) {
-    window.open(objectUrl, "_blank", "noopener,noreferrer");
-    window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
-    return;
-  }
+  const filename = getFilename(disposition, format === "excel" ? "report.xlsx" : "report.pdf");
 
   const link = document.createElement("a");
   link.href = objectUrl;

@@ -2,6 +2,9 @@ import { prisma } from "../prisma/client.js";
 import { ApiError } from "../utils/ApiError.js";
 import { parsePagination } from "../utils/pagination.js";
 import { enforceOutletAccess, resolveScopedOutletId, scopeQueryToOutlet } from "../utils/accessScope.js";
+import { env } from "../config/env.js";
+import { sendPurchaseNotificationEmail } from "./emailService.js";
+import { queueNotification } from "./notificationService.js";
 
 const toMoney = (value) => Number(Number(value ?? 0).toFixed(2));
 const createReferenceNo = () => `PUR-${Date.now()}`;
@@ -188,8 +191,8 @@ export const createPurchaseOrder = async (payload, user) =>
     return getPurchaseById(purchase.id, user, tx);
   });
 
-export const receivePurchaseGoods = async (purchaseId, user) =>
-  prisma.$transaction(async (tx) => {
+export const receivePurchaseGoods = async (purchaseId, user) => {
+  const result = await prisma.$transaction(async (tx) => {
     const purchase = await tx.purchase.findUnique({
       where: { id: purchaseId },
       include: { items: true },
@@ -252,6 +255,26 @@ export const receivePurchaseGoods = async (purchaseId, user) =>
 
     return getPurchaseById(purchase.id, user, tx);
   });
+
+  await Promise.all([
+    queueNotification({
+      outletId: result.outletId,
+      userId: user.id,
+      type: "PURCHASE_COMPLETED",
+      title: "Purchase received",
+      message: `${result.referenceNo} has been received into stock.`,
+      link: "/purchases",
+    }),
+    sendPurchaseNotificationEmail({
+      to: result.outlet?.email || env.companyEmail,
+      referenceNo: result.referenceNo,
+      supplierName: result.supplier?.companyName ?? "Supplier",
+      grandTotal: Number(result.grandTotal).toFixed(2),
+    }),
+  ]);
+
+  return result;
+};
 
 export const returnPurchaseItems = async (purchaseId, payload, user) =>
   prisma.$transaction(async (tx) => {

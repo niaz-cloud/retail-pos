@@ -1,13 +1,14 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
+import { logger } from "./config/logger.js";
 import { prisma } from "./prisma/client.js";
 
 const server = app.listen(env.port, () => {
-  console.log(`Retail POS backend listening on port ${env.port}`);
+  logger.info({ port: env.port }, "Retail POS backend listening");
 });
 
 const shutdown = async (signal) => {
-  console.log(`${signal} received. Shutting down Retail POS backend...`);
+  logger.info({ signal }, "Shutting down Retail POS backend");
 
   server.close(async () => {
     await prisma.$disconnect();
@@ -26,4 +27,13 @@ process.on("SIGINT", () => {
 
 process.on("SIGTERM", () => {
   void shutdown("SIGTERM");
+});
+
+process.on("unhandledRejection", (error) => {
+  logger.error({ err: error }, "Unhandled promise rejection");
+});
+
+process.on("uncaughtException", (error) => {
+  logger.fatal({ err: error }, "Uncaught exception");
+  process.exit(1);
 });

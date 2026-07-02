@@ -26,6 +26,7 @@ const resetPasswordSchema = z.object({
 export const login = asyncHandler(async (req, res) => {
   const payload = loginSchema.parse(req.body);
   const result = await loginUser(payload);
+  await req.rateLimit?.clear?.();
 
   res.json(
     apiResponse({

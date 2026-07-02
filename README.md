@@ -16,8 +16,9 @@ This project now includes:
 - JWT authentication with RBAC for Super Admin, Admin, Manager, and Cashier
 - POS, inventory, purchasing, accounting, reporting, and outlet management modules
 - Server-side outlet scoping so non-super-admin users stay restricted to their branch data
-- Manual smoke engine for API verification
-- Production-oriented Docker assets for backend, frontend, and load-balanced gateway routing
+- Notification APIs, SMTP-ready email hooks, barcode generation, PDF/XLSX report export, and secure local uploads
+- Manual smoke engine for API verification plus browser-based role-flow validation
+- Production-oriented Docker assets for backend, worker, Redis, frontend, and load-balanced gateway routing
 - TLS-ready gateway deployment that can serve HTTP now and switch to HTTPS with mounted certificates
 - GitHub Actions CI for backend smoke checks and frontend build verification
 - Readiness and health endpoints for runtime monitoring
@@ -41,13 +42,21 @@ This project now includes:
    - `npm run dev:backend`
 4. Start the frontend in another terminal:
    - `npm --prefix frontend ci`
-   - `npm run dev:frontend`
+    - `npm run dev:frontend`
 
 Default URLs:
 
 - Frontend: `http://localhost:5174`
-- Backend: `http://localhost:5000`
-- Ready check: `http://localhost:5000/health/ready`
+- Optional isolated browser/dev script target: `http://127.0.0.1:5177`
+- Backend: `http://localhost:5001`
+- Ready check: `http://localhost:5001/health/ready`
+- PostgreSQL: `localhost:5433`
+- Redis: `localhost:6380`
+
+Notes:
+
+- Local development ports are intentionally isolated so this project can run alongside other apps already using `5000` or `5432`.
+- The helper script [start-retail-pos.bat](/C:/Users/Asus/OneDrive/Documents/Playground/apps/retail-pos/start-retail-pos.bat:1) starts Docker, the backend, and the frontend together.
 
 ## Verification
 
@@ -72,7 +81,7 @@ Production container assets are included for a simple single-host deployment wit
 Optional production env file:
 
 - Copy [.env.prod.example](/C:/Users/Asus/OneDrive/Documents/Playground/apps/retail-pos/.env.prod.example:1) to `.env`
-- Set `APP_ORIGIN`, `ENABLE_TLS`, and `JWT_SECRET`
+- Set `APP_ORIGIN`, `ENABLE_TLS`, `JWT_SECRET`, `REDIS_URL`, and your SMTP credentials
 
 Production stack endpoints:
 
@@ -94,8 +103,9 @@ Important production notes:
 - Override `JWT_SECRET` with a strong secret before deployment.
 - Replace default PostgreSQL credentials.
 - Run Prisma migrations or `prisma db push` through one backend container before first use.
-- Configure a real SMTP or SMS provider for password reset delivery.
-- The load balancer currently balances traffic across `backend-1` and `backend-2`. Add more backend services in `docker-compose.prod.yml` if you want more replicas.
+- Configure a real SMTP provider for password reset delivery, sale receipts, and operational alerts.
+- The production stack now expects Redis for queueing, notifications, and rate limiting.
+- The load balancer currently balances traffic across `backend-1` and `backend-2`, while `worker` handles queued jobs. Add more backend services in `docker-compose.prod.yml` if you want more replicas.
 - If you turn on TLS, set `APP_ORIGIN` to your final `https://` public URL so auth and CORS stay aligned.
 
 ## CI
@@ -113,7 +123,7 @@ Workflow file: [.github/workflows/ci.yml](/C:/Users/Asus/OneDrive/Documents/Play
 
 ## Remaining Production Enhancements
 
-- Replace HTML/CSV report export with true PDF/XLSX generation
-- Add object storage for product images and media uploads
-- Add observability tooling such as centralized logs and error tracking
-- Add browser-based end-to-end test coverage for frontend workflows
+- Add object storage or CDN-backed media persistence instead of local container storage
+- Add broader automated integration and browser end-to-end coverage beyond the smoke suite
+- Add centralized log shipping, alerting dashboards, and full Sentry/OpenTelemetry deployment wiring
+- Add refresh-token rotation and secure cookie session mode if you want browser auth hardened beyond bearer-token storage

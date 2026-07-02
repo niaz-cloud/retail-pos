@@ -4,6 +4,8 @@ import { prisma } from "../prisma/client.js";
 import { env } from "../config/env.js";
 import { ApiError } from "../utils/ApiError.js";
 import { signAccessToken } from "./tokenService.js";
+import { sendPasswordResetEmail } from "./emailService.js";
+import { queueNotification } from "./notificationService.js";
 
 const buildResetSecret = (passwordHash) => `${env.jwtSecret}:${passwordHash}`;
 
@@ -78,6 +80,18 @@ export const requestPasswordReset = async ({ email }) => {
       expiresIn: "15m",
     },
   );
+
+  await Promise.all([
+    sendPasswordResetEmail({ user, resetToken }),
+    queueNotification({
+      userId: user.id,
+      outletId: user.outletId,
+      type: "PASSWORD_RESET",
+      title: "Password reset requested",
+      message: "A password reset request was generated for this account.",
+      link: "/forgot-password",
+    }),
+  ]);
 
   return {
     message: "If the account exists, password reset instructions will be sent.",

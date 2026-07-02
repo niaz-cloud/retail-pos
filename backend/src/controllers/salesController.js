@@ -3,10 +3,12 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { apiResponse } from "../utils/apiResponse.js";
 import {
   createSaleTransaction,
+  getPosContext as getPosContextData,
   getSaleById,
   listSales,
   recordSalePayment,
 } from "../services/posService.js";
+import { buildPdfBuffer } from "../services/reportExportService.js";
 
 const saleSchema = z.object({
   outletId: z.string().min(1),
@@ -38,6 +40,11 @@ const salePaymentSchema = z.object({
 export const getSales = asyncHandler(async (req, res) => {
   const rows = await listSales(req.query, req.user);
   res.json(apiResponse({ data: rows }));
+});
+
+export const getPosContext = asyncHandler(async (req, res) => {
+  const data = await getPosContextData(req.query, req.user);
+  res.json(apiResponse({ data }));
 });
 
 export const createSale = asyncHandler(async (req, res) => {
@@ -75,6 +82,7 @@ export const getSaleReceipt = asyncHandler(async (req, res) => {
   res.json(
     apiResponse({
       data: {
+        id: row.id,
         invoiceNo: row.invoiceNo,
         saleDate: row.saleDate,
         outlet: row.outlet,
@@ -91,4 +99,36 @@ export const getSaleReceipt = asyncHandler(async (req, res) => {
       },
     }),
   );
+});
+
+export const getSaleInvoicePdf = asyncHandler(async (req, res) => {
+  const row = await getSaleById(req.params.id, req.user);
+  const buffer = await buildPdfBuffer({
+    title: `Invoice ${row.invoiceNo}`,
+    subtitle: `Outlet: ${row.outlet?.name ?? "Retail POS"}`,
+    columns: [
+      { key: "product", label: "Product" },
+      { key: "quantity", label: "Quantity" },
+      { key: "unitPrice", label: "Unit Price" },
+      { key: "lineTotal", label: "Line Total" },
+    ],
+    rows: row.items.map((item) => ({
+      product: item.product?.name ?? "Product",
+      quantity: item.quantity,
+      unitPrice: Number(item.unitPrice),
+      lineTotal: Number(item.lineTotal),
+    })),
+    totals: {
+      subTotal: Number(row.subTotal),
+      discountAmount: Number(row.discountAmount),
+      taxAmount: Number(row.taxAmount),
+      paidAmount: Number(row.paidAmount),
+      dueAmount: Number(row.dueAmount),
+      grandTotal: Number(row.grandTotal),
+    },
+  });
+
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${row.invoiceNo}.pdf"`);
+  res.send(buffer);
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import bwipjs from "bwip-js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { apiResponse } from "../utils/apiResponse.js";
 import {
@@ -69,4 +70,21 @@ export const removeProduct = asyncHandler(async (req, res) => {
 export const getProductByBarcode = asyncHandler(async (req, res) => {
   const product = await findProductByBarcode(req.params.barcode, req.user);
   res.json(apiResponse({ data: product }));
+});
+
+export const getBarcodeImage = asyncHandler(async (req, res) => {
+  const product = await getProductById(req.params.id, req.user);
+  const barcodeValue = product.barcode ?? product.sku;
+  const png = await bwipjs.toBuffer({
+    bcid: "code128",
+    text: barcodeValue,
+    scale: 3,
+    height: 12,
+    includetext: true,
+    textxalign: "center",
+  });
+
+  res.setHeader("Content-Type", "image/png");
+  res.setHeader("Content-Disposition", `inline; filename="${barcodeValue}.png"`);
+  res.send(png);
 });

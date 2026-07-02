@@ -1,8 +1,21 @@
 import axios from "axios";
 
+export const apiBaseUrl = import.meta.env.VITE_API_URL ?? "/api/v1";
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "/api/v1",
+  baseURL: apiBaseUrl,
+  withCredentials: true,
 });
+
+export const resolveApiUrl = (path) => {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+  if (/^https?:\/\//i.test(apiBaseUrl)) {
+    return new URL(normalizedPath, `${apiBaseUrl.replace(/\/$/, "")}/`).toString();
+  }
+
+  return `${apiBaseUrl.replace(/\/$/, "")}${normalizedPath}`;
+};
 
 api.interceptors.request.use((config) => {
   const token = window.localStorage.getItem("retail-pos-token");

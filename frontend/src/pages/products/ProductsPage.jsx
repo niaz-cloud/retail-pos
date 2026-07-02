@@ -4,7 +4,7 @@ import { PageHeader } from "../../components/common/PageHeader.jsx";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner.jsx";
 import { ModuleStatus } from "../../components/common/ModuleStatus.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
-import { api } from "../../services/api.js";
+import { api, resolveApiUrl } from "../../services/api.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import { formatCurrency } from "../../utils/format.js";
 import { canAccess } from "../../utils/permissions.js";
@@ -21,10 +21,12 @@ export function ProductsPage() {
     purchasePrice: "",
     sellingPrice: "",
     reorderLevel: 0,
+    imageUrl: "",
   });
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
   const [brandForm, setBrandForm] = useState({ name: "", description: "" });
   const [errorMessage, setErrorMessage] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
   const canManageProducts = canAccess(user, "products.manage");
 
   const { data: products = [], isLoading } = useQuery({
@@ -69,6 +71,7 @@ export function ProductsPage() {
         purchasePrice: "",
         sellingPrice: "",
         reorderLevel: 0,
+        imageUrl: "",
       });
       setErrorMessage("");
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -101,7 +104,30 @@ export function ProductsPage() {
       reorderLevel: Number(form.reorderLevel),
       brandId: form.brandId || null,
       barcode: form.barcode || null,
+      imageUrl: form.imageUrl || null,
     });
+  };
+
+  const handleProductImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+      setErrorMessage("");
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await api.post("/uploads/PRODUCT_IMAGE", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setForm((current) => ({ ...current, imageUrl: response.data.data.publicUrl }));
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, "Unable to upload the product image."));
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   if (isLoading) {
@@ -170,6 +196,18 @@ export function ProductsPage() {
                 </option>
               ))}
             </select>
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium">Product image</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleProductImageUpload}
+                className="w-full rounded-2xl border border-slate-300 bg-white/70 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950/50"
+              />
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-300">
+                {uploadingImage ? "Uploading and optimizing image..." : form.imageUrl ? "Image attached." : "PNG, JPG, or WebP up to the configured size limit."}
+              </p>
+            </label>
             <button
               type="submit"
               disabled={productMutation.isPending}
@@ -310,9 +348,39 @@ export function ProductsPage() {
                     </div>
                     <span className="font-semibold">{formatCurrency(product.sellingPrice)}</span>
                   </div>
+                  {product.imageUrl ? (
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className="mt-3 h-24 w-full rounded-2xl object-cover"
+                    />
+                  ) : null}
                   <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">
                     SKU: {product.sku} - Barcode: {product.barcode ?? "N/A"}
                   </p>
+                  <div className="mt-3 flex gap-3">
+                    <a
+                      href={resolveApiUrl(`/products/${product.id}/barcode.png`)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm font-semibold text-amber-700 dark:text-amber-300"
+                    >
+                      View Barcode
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          resolveApiUrl(`/products/${product.id}/barcode.png`),
+                          "_blank",
+                          "noopener,noreferrer",
+                        )
+                      }
+                      className="text-sm font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      Print Label
+                    </button>
+                  </div>
                 </div>
               ))}
               {products.length === 0 ? (

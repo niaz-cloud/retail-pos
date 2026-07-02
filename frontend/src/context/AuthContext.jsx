@@ -7,6 +7,7 @@ const normalizeUser = (sessionUser) => ({
   id: sessionUser.id,
   fullName: sessionUser.fullName,
   email: sessionUser.email,
+  avatarUrl: sessionUser.avatarUrl ?? null,
   role:
     typeof sessionUser.role === "string" ? sessionUser.role : sessionUser.role?.name ?? "User",
   outletId: sessionUser.outletId ?? sessionUser.outlet?.id ?? null,
@@ -31,8 +32,14 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [theme, setTheme] = useState("light");
   const [authError, setAuthError] = useState("");
+  const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
+    const savedTheme = window.localStorage.getItem("retail-pos-theme");
+    if (savedTheme === "dark" || savedTheme === "light") {
+      setTheme(savedTheme);
+    }
+
     const savedToken = window.localStorage.getItem("retail-pos-token");
     const savedUser = window.localStorage.getItem("retail-pos-user");
 
@@ -47,6 +54,8 @@ export function AuthProvider({ children }) {
         setUser(null);
       }
     }
+
+    setIsHydrated(true);
   }, []);
 
   const sessionQuery = useSessionBootstrap(Boolean(token));
@@ -72,6 +81,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
+    window.localStorage.setItem("retail-pos-theme", theme);
   }, [theme]);
 
   const login = async ({ email, password }) => {
@@ -91,7 +101,12 @@ export function AuthProvider({ children }) {
     return nextUser;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Keep local logout resilient even if the backend is unavailable.
+    }
     window.localStorage.removeItem("retail-pos-token");
     window.localStorage.removeItem("retail-pos-user");
     setUser(null);
@@ -105,13 +120,13 @@ export function AuthProvider({ children }) {
       token,
       theme,
       isAuthenticated: Boolean(token),
-      isBootstrapping: sessionQuery.isLoading,
+      isBootstrapping: !isHydrated || (Boolean(token) && sessionQuery.isLoading),
       authError,
       login,
       logout,
       toggleTheme: () => setTheme((current) => (current === "light" ? "dark" : "light")),
     }),
-    [authError, sessionQuery.isLoading, theme, token, user],
+    [authError, isHydrated, sessionQuery.isLoading, theme, token, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

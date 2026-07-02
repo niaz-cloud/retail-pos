@@ -11,7 +11,7 @@ const shouldRunWriteFlows = args.has("--write");
 const saveReport = !args.has("--no-save");
 
 const config = {
-  apiBase: process.env.POS_API_BASE ?? "http://localhost:5000/api/v1",
+  apiBase: process.env.POS_API_BASE ?? "http://localhost:5001/api/v1",
   email: process.env.POS_TEST_EMAIL ?? "superadmin@retailpos.local",
   password: process.env.POS_TEST_PASSWORD ?? "Admin@123",
 };
@@ -253,6 +253,17 @@ await runStep("Products list", async () => {
   };
 });
 
+await runStep("POS context", async () => {
+  const { data, durationMs } = await apiRequest("/sales/context", {
+    token: requireValue(state.token, "JWT token"),
+  });
+
+  return {
+    detail: `outlets=${data?.data?.outlets?.length ?? 0}, accounts=${data?.data?.accounts?.length ?? 0}`,
+    durationMs,
+  };
+});
+
 await runStep("Inventory stock", async () => {
   const { data, durationMs } = await apiRequest("/inventory/stock?limit=20", {
     token: requireValue(state.token, "JWT token"),
@@ -260,6 +271,17 @@ await runStep("Inventory stock", async () => {
 
   return {
     detail: `rows=${data?.data?.length ?? 0}`,
+    durationMs,
+  };
+});
+
+await runStep("Notifications list", async () => {
+  const { data, durationMs } = await apiRequest("/notifications?limit=10", {
+    token: requireValue(state.token, "JWT token"),
+  });
+
+  return {
+    detail: `count=${data?.data?.length ?? 0}; unread=${data?.meta?.unreadCount ?? data?.meta?.unread ?? "n/a"}`,
     durationMs,
   };
 });

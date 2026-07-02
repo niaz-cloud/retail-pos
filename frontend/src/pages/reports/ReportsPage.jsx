@@ -7,6 +7,21 @@ import { getApiErrorMessage } from "../../utils/apiError.js";
 import { formatCurrency } from "../../utils/format.js";
 import { exportReport } from "../../utils/reportExport.js";
 
+const exportTypeMap = {
+  "sales/daily": "sales",
+  "sales/monthly": "sales",
+  purchases: "purchase",
+  profit: "profit",
+  expenses: "expense",
+  "customer-dues": "sales",
+  "supplier-dues": "purchase",
+  "product-profit": "profit",
+  "category-profit": "profit",
+  stock: "stock",
+  "profit-loss": "profit-loss",
+  "balance-sheet": "balance-sheet",
+};
+
 export function ReportsPage() {
   const [reportType, setReportType] = useState("sales/daily");
   const [exportError, setExportError] = useState("");
@@ -27,8 +42,28 @@ export function ReportsPage() {
     );
   }
 
-  const rows = data.data.rows ?? [];
-  const totals = data.data.totals ?? {};
+  const rows =
+    data.data.rows ??
+    (reportType === "profit-loss"
+      ? [
+          { section: "Income", ...data.data.income },
+          { section: "Expenses", ...data.data.expenses },
+          { section: "Summary", netProfit: data.data.netProfit },
+        ]
+      : reportType === "balance-sheet"
+        ? [
+            ...(data.data.assets ?? []).map((item) => ({ section: "Assets", ...item })),
+            ...(data.data.liabilities ?? []).map((item) => ({ section: "Liabilities", ...item })),
+            ...(data.data.equity ?? []).map((item) => ({ section: "Equity", ...item })),
+          ]
+        : []);
+  const totals =
+    data.data.totals ??
+    (reportType === "profit-loss"
+      ? { netProfit: data.data.netProfit }
+      : reportType === "balance-sheet"
+        ? data.data.totals ?? {}
+        : {});
 
   return (
     <div className="space-y-6">
@@ -45,6 +80,7 @@ export function ReportsPage() {
           >
             <option value="sales/daily">Daily Sales</option>
             <option value="sales/monthly">Monthly Sales</option>
+            <option value="purchases">Purchase Report</option>
             <option value="profit">Profit Report</option>
             <option value="expenses">Expense Report</option>
             <option value="customer-dues">Customer Dues</option>
@@ -52,27 +88,29 @@ export function ReportsPage() {
             <option value="product-profit">Product Profit</option>
             <option value="category-profit">Category Profit</option>
             <option value="stock">Stock Report</option>
+            <option value="profit-loss">Profit & Loss</option>
+            <option value="balance-sheet">Balance Sheet</option>
           </select>
           <button
             type="button"
             onClick={async () => {
               try {
                 setExportError("");
-                await exportReport("pdf");
+                await exportReport("pdf", exportTypeMap[reportType] ?? "sales");
               } catch (error) {
-                setExportError(getApiErrorMessage(error, "Unable to export the report snapshot."));
+                setExportError(getApiErrorMessage(error, "Unable to export the PDF report."));
               }
             }}
             className="rounded-2xl bg-ink px-5 py-3 text-sm font-semibold text-white dark:bg-amber-500 dark:text-slate-950"
           >
-            Export Snapshot
+            Export PDF
           </button>
           <button
             type="button"
             onClick={async () => {
               try {
                 setExportError("");
-                await exportReport("excel");
+                await exportReport("excel", exportTypeMap[reportType] ?? "stock");
               } catch (error) {
                 setExportError(getApiErrorMessage(error, "Unable to export the Excel report."));
               }

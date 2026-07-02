@@ -24,6 +24,7 @@ const outletSchema = z.object({
   address: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   email: z.string().email().optional().nullable(),
+  logoUrl: z.string().url().optional().nullable(),
   managerName: z.string().optional().nullable(),
 });
 
@@ -39,6 +40,7 @@ const userSchema = z.object({
   fullName: z.string().min(2),
   email: z.string().email(),
   phone: z.string().optional().nullable(),
+  avatarUrl: z.string().url().optional().nullable(),
   password: z.string().min(6).optional(),
   status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]).optional(),
 });
